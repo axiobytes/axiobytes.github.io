@@ -1,0 +1,122 @@
+---
+/**
+ * The site footer — a second way in, for a reader who has reached the bottom
+ * of a page and wants to go somewhere else.
+ *
+ * The notebook column lists the domains that actually hold pages, counted from
+ * the content, so it grows with the site and never advertises an empty section.
+ */
+import { SITE, PROFILE, SOCIALS, DOMAINS, NAV } from '../../consts';
+import { getConcepts } from '../../lib/content';
+import Icon from '../ui/Icon.astro';
+
+const concepts = await getConcepts();
+const domains = DOMAINS.map((d) => ({
+  ...d,
+  count: concepts.filter((c) => c.data.domain === d.slug).length,
+}))
+  .filter((d) => d.count > 0)
+  .sort((a, b) => b.count - a.count);
+
+const explore = NAV.filter((n) => !['Learning', 'About'].includes(n.label));
+const year = new Date().getFullYear();
+---
+
+<footer class="relative mt-28 border-t border-line">
+  <div class="pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-accent/50 to-transparent"></div>
+
+  <div class="mx-auto max-w-(--container-wide) px-5 pt-14 pb-10 sm:px-8">
+    <div class="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
+      <div>
+        <a href="/" class="inline-flex items-center gap-2.5 font-semibold tracking-tight text-fg">
+          <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+            <rect x="1" y="1" width="20" height="20" stroke="var(--accent)" stroke-opacity="0.4" fill="none"></rect>
+            <rect x="5" y="5" width="12" height="12" stroke="var(--accent)" fill="none"></rect>
+            <circle cx="11" cy="11" r="2" fill="var(--accent)"></circle>
+          </svg>
+          {SITE.title}
+        </a>
+        <p class="mt-4 max-w-xs text-[14px] leading-relaxed text-subtle">{SITE.tagline}</p>
+        <div class="mt-5 flex gap-2">
+          {
+            SOCIALS.map((s) => (
+              <a
+                href={s.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-muted transition-colors hover:border-accent-border hover:text-accent"
+                aria-label={s.label}
+              >
+                <Icon name={s.icon} size={16} />
+              </a>
+            ))
+          }
+          <a
+            href="/rss.xml"
+            class="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-muted transition-colors hover:border-accent-border hover:text-accent"
+            aria-label="RSS feed"
+          >
+            <Icon name="rss" size={16} />
+          </a>
+        </div>
+      </div>
+
+      <nav aria-label="Notebook">
+        <p class="kicker">Notebook</p>
+        <ul class="mt-4 space-y-2.5 text-[14px]">
+          {
+            domains.map((d) => (
+              <li>
+                <a href={`/learning/${d.slug}/`} class="group flex items-baseline gap-2 text-muted transition-colors hover:text-fg">
+                  {d.label}
+                  <span class="font-mono text-[11px] text-subtle group-hover:text-accent">{d.count}</span>
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+
+      <nav aria-label="Explore">
+        <p class="kicker">Explore</p>
+        <ul class="mt-4 space-y-2.5 text-[14px]">
+          <li><a href="/learning/" class="text-muted transition-colors hover:text-fg">All learning</a></li>
+          {
+            explore.map((n) => (
+              <li><a href={n.href} class="text-muted transition-colors hover:text-fg">{n.label}</a></li>
+            ))
+          }
+        </ul>
+      </nav>
+
+      <nav aria-label="About this site">
+        <p class="kicker">Site</p>
+        <ul class="mt-4 space-y-2.5 text-[14px]">
+          <li><a href="/about/" class="text-muted transition-colors hover:text-fg">About {PROFILE.name.split(' ')[0]}</a></li>
+          <li>
+            <button type="button" data-cmdk-open class="text-muted transition-colors hover:text-fg">
+              Search <kbd class="ml-1 rounded border border-line px-1 font-mono text-[10.5px] text-subtle">⌘K</kbd>
+            </button>
+          </li>
+          <li><a href="/rss.xml" class="text-muted transition-colors hover:text-fg">RSS feed</a></li>
+          <li><a href="/sitemap-index.xml" class="text-muted transition-colors hover:text-fg">Sitemap</a></li>
+          <li>
+            <a
+              href={`https://github.com/${PROFILE.github}/${PROFILE.github}.github.io`}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1 text-muted transition-colors hover:text-fg"
+            >
+              Source <Icon name="arrow-up-right" size={13} />
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+
+    <div class="mt-12 flex flex-col gap-2 border-t border-line pt-6 font-mono text-[11.5px] text-subtle sm:flex-row sm:items-center sm:justify-between">
+      <p>© {year} {SITE.author}</p>
+      <p>Built with Astro · Hosted on GitHub Pages</p>
+    </div>
+  </div>
+</footer>
