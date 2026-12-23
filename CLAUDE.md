@@ -20,6 +20,22 @@ publishes to production. `astro-ci.yml` runs the same checks on pull requests. B
 which may be older than a local Node: `npm test` names its files with a glob because Node 22's test
 runner does not accept a directory.
 
+## Address
+
+The site is served at **https://axiobytes.github.io** from this repository,
+`github.com/axiobytes/axiobytes.github.io` — an organization site, so it lives at the domain root and
+needs no `base`.
+
+Until December 2026 it was at `ajay3007.github.io` (`SITE.previousUrl`). That address is now a
+separate repository holding only redirects, `github.com/Ajay3007/Ajay3007.github.io`: one small page
+for each page the site had on the day it moved, sending the reader to the same path here.
+`src/pages/moved.astro` receives what a reader's browser had saved at the old address (completed
+pages, checklists, theme); the storage names it accepts are repeated in that repository's
+`tools/generate.mjs`.
+
+A local checkout may still sit in a folder named `Ajay3007.github.io`. Leave the folder name alone:
+AxioByte Studio's tests look for this repository under it.
+
 ## AxioByte — interactive experiences under /axiobyte/
 
 `/axiobyte/<domain>/<concept>/` (e.g. `/axiobyte/networking/nic/`) is **not built here**. Its source

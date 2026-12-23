@@ -2,7 +2,7 @@
 
 Portfolio and learning journal for **Ajay Kumar Gupt** — software engineer focused on networking, data plane, and backend systems. Built with Jekyll and deployed via GitHub Pages.
 
-**Live site:** https://ajay3007.github.io
+**Live site:** https://axiobytes.github.io
 
 ---
 

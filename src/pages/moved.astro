@@ -1,0 +1,124 @@
+---
+/**
+ * Where a reader's saved state arrives from the site's previous address.
+ *
+ * Until December 2026 the site was served at ajay3007.github.io. Everything a
+ * browser saved there — pages marked complete, the checklists ticked on the
+ * roadmaps and module pages, the theme — is filed under that address, and a
+ * browser will not show it to this one. Left alone, a returning reader would
+ * find every tick gone.
+ *
+ * The old address now holds only redirects (github.com/Ajay3007/Ajay3007.github.io).
+ * When one of them finds saved state in the reader's browser it sends them here
+ * first, carrying it in the fragment:
+ *
+ *     /moved/#to=<the path they asked for>&s.<name>=<value>&s.<name>=<value>…
+ *
+ * This page copies the state into this address's storage and goes on to the
+ * page they asked for. A fragment is never sent to a server, so the state goes
+ * from one tab of the reader's browser to the same tab and nowhere else.
+ *
+ * A link to this page can be written by anyone, so it is strict about what it
+ * takes: only when the browser reports that the reader came from the old
+ * address, only under the names this site's own pages save under, only values
+ * that cannot hold markup, and only the first time. Anything already saved
+ * here is kept. And the onward link is always a path on this site, whatever
+ * the link says.
+ *
+ * The same list of names is in the redirect pages. A page that starts saving
+ * under a new name needs no entry in either: nothing was saved under it at the
+ * old address.
+ */
+import { SITE } from '../consts';
+
+// Overridable only so the hand-over can be tested between two local servers.
+const previous: string = import.meta.env.PUBLIC_PREVIOUS_ORIGIN || SITE.previousUrl;
+---
+
+<!doctype html>
+<html lang={SITE.lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>One moment · {SITE.title}</title>
+    <style is:inline>
+      html { background: #06080d; color: #aab4c2; font: 16px/1.6 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+      body { margin: 0; min-height: 100vh; display: grid; place-content: center; padding: 2rem; text-align: center; }
+      a { color: #22d3ee; }
+    </style>
+    <script is:inline define:vars={{ previous }}>
+      (() => {
+        // The names this site's pages save under: the reading-progress store,
+        // the theme, and the checklists of the hand-built roadmap and module pages.
+        const NAMES =
+          /^(?:ajdevhub[:_]|ajdev_|theme$|dsa_my_solved$|sd-module-|be-|aiml-|dsa-|p\d[a-z0-9]*[-_](?:ck|launch)[-_])/;
+        const PROGRESS = 'ajdevhub:progress:v1';
+        const TAKEN = 'ajdevhub:moved-in';
+
+        const params = new URLSearchParams(location.hash.slice(1));
+
+        // Where the reader was going. Resolved against this site and kept only
+        // if it stays on it, so this page cannot be used to send anyone elsewhere.
+        let to = '/';
+        try {
+          const wanted = new URL(params.get('to') || '/', location.origin);
+          if (wanted.origin === location.origin) to = wanted.pathname + wanted.search + wanted.hash;
+        } catch {
+          /* not a usable address: the home page it is */
+        }
+
+        function mergeProgress(json) {
+          const theirs = JSON.parse(json);
+          if (typeof theirs !== 'object' || theirs === null) return;
+          let mine = {};
+          try {
+            mine = JSON.parse(localStorage.getItem(PROGRESS) || '{}') || {};
+          } catch {
+            mine = {};
+          }
+          for (const [id, entry] of Object.entries(theirs)) {
+            if (!/^[\w./-]{1,200}$/.test(id) || !entry || entry.done !== true) continue;
+            const at = Number(entry.at) || Date.now();
+            if (!mine[id] || !(mine[id].at >= at)) mine[id] = { done: true, at };
+          }
+          localStorage.setItem(PROGRESS, JSON.stringify(mine));
+        }
+
+        try {
+          const sent = [...params].filter(([name]) => name.startsWith('s.'));
+          const fromOldAddress = document.referrer.startsWith(previous + '/');
+          if (sent.length && fromOldAddress && !localStorage.getItem(TAKEN)) {
+            for (const [prefixed, value] of sent) {
+              const name = prefixed.slice(2);
+              if (name === TAKEN || !NAMES.test(name)) continue;
+              if (value.length > 60000 || /[<>]/.test(value)) continue;
+              try {
+                if (name === PROGRESS) {
+                  mergeProgress(value);
+                } else if (name === 'theme') {
+                  if ((value === 'dark' || value === 'light') && localStorage.getItem(name) === null) {
+                    localStorage.setItem(name, value);
+                  }
+                } else if (localStorage.getItem(name) === null) {
+                  localStorage.setItem(name, value);
+                }
+              } catch {
+                /* one damaged entry must not cost the reader the rest */
+              }
+            }
+            localStorage.setItem(TAKEN, new Date().toISOString());
+          }
+        } catch {
+          /* storage is unavailable, or the link was damaged: go on without it */
+        }
+
+        location.replace(to);
+      })();
+    </script>
+  </head>
+  <body>
+    <p>Bringing your saved progress over to the new address…</p>
+    <p><a href="/">Continue to {SITE.title}</a></p>
+  </body>
+</html>

@@ -8,7 +8,14 @@
  */
 
 export const SITE = {
-  url: 'https://ajay3007.github.io',
+  url: 'https://axiobytes.github.io',
+  /**
+   * Where the site was served until December 2026. That address now only
+   * redirects here; src/pages/moved.astro explains what still refers to it.
+   */
+  previousUrl: 'https://ajay3007.github.io',
+  /** This site's source. Not derived from PROFILE: the repository belongs to the organization. */
+  repo: 'https://github.com/axiobytes/axiobytes.github.io',
   title: 'ajdevhub',
   tagline: 'Notes, projects and roadmaps from five years in the data plane.',
   description:

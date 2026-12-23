@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """
-Generates assets/images/og-default.png — the site-wide Open Graph card.
+Generates public/assets/images/og-default.png — the site-wide Open Graph card.
 
-`_config.yml` sets `og_image: /assets/images/og-default.png`, and every page
-emits it as `og:image` / `twitter:image`. The file was referenced but had never
-been created, so every social preview on the site resolved to a 404.
+`SITE.ogImage` in src/consts.ts points at it, and every page emits it as
+`og:image` / `twitter:image`. The file was referenced but had never been
+created, so every social preview on the site resolved to a 404.
 
 Kept as a script rather than a committed-only binary so the design stays
 editable in source control: change a colour or a line here, not in an image
-editor. The output is committed too, because the GitHub Pages build is Jekyll
-and does not run Python.
+editor. The output is committed too, because the deploy does not run Python.
+It draws with the macOS system fonts, so run it on a Mac.
 
-    python3 scripts/generate_og_image.py
+    python3 scripts/generate_og_image.py     (or: npm run assets)
 
 Colours are the site design tokens from assets/css/base.css `:root`.
 """
@@ -35,7 +35,7 @@ MARGIN = 88
 SANS = "/System/Library/Fonts/SFNS.ttf"
 MONO = "/System/Library/Fonts/SFNSMono.ttf"
 
-OUT = Path(__file__).resolve().parent.parent / "assets" / "images" / "og-default.png"
+OUT = Path(__file__).resolve().parent.parent / "public" / "assets" / "images" / "og-default.png"
 
 
 def font(path: str, size: int, weight: str | None = None) -> ImageFont.FreeTypeFont:
@@ -99,7 +99,7 @@ def main() -> None:
         fill=BODY,
     )
 
-    d.text((MARGIN, H - 66), "ajay3007.github.io", font=font(MONO, 24), fill=ACCENT)
+    d.text((MARGIN, H - 66), "axiobytes.github.io", font=font(MONO, 24), fill=ACCENT)
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     img.save(OUT, "PNG", optimize=True)

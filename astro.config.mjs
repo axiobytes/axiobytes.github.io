@@ -19,11 +19,12 @@ import { diagramTransformer } from './src/lib/markdown/diagram.mjs';
  * Neither reads the other's files, and `_config.yml` excludes everything here,
  * so production stays on Jekyll until the Phase 11 cutover.
  *
- * A GitHub *user* site lives at the domain root, so there is no `base` to set —
- * which avoids the whole class of broken-asset bugs that project pages cause.
+ * A GitHub *user* or *organization* site (this one is axiobytes.github.io) lives
+ * at the domain root, so there is no `base` to set — which avoids the whole
+ * class of broken-asset bugs that project pages cause.
  */
 export default defineConfig({
-  site: 'https://ajay3007.github.io',
+  site: 'https://axiobytes.github.io',
 
   // The Jekyll site serves every page as a directory URL (`/learning/dsa/`),
   // and 401 of the 407 live URLs depend on that shape being preserved.
@@ -51,7 +52,9 @@ export default defineConfig({
   integrations: [
     mdx(),
     sitemap({
-      filter: (page) => !page.includes('/404'),
+      // Not pages to find: the 404, and the hand-over page for saved state
+      // arriving from the site's previous address (src/pages/moved.astro).
+      filter: (page) => !page.includes('/404') && !page.includes('/moved/'),
     }),
   ],
 
