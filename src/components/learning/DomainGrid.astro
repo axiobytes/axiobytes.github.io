@@ -1,0 +1,81 @@
+---
+/**
+ * The knowledge domains as a grid of cards — icon, what is in it, how much.
+ *
+ * Only domains that hold pages are shown, and the tracks listed on each card
+ * are the ones that really belong to it, so the grid describes the notebook as
+ * it is rather than as it was planned.
+ */
+import { DOMAINS } from '../../consts';
+import { getConcepts, getTracks, trackUrl } from '../../lib/content';
+import Icon from '../ui/Icon.astro';
+
+const [concepts, tracks] = await Promise.all([getConcepts(), getTracks()]);
+
+const cards = DOMAINS.map((d) => {
+  const ids = concepts.filter((c) => c.data.domain === d.slug).map((c) => c.id);
+  return { ...d, ids, count: ids.length, tracks: tracks.filter((t) => t.data.domain === d.slug) };
+}).filter((d) => d.count > 0);
+---
+
+<ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+  {
+    cards.map((d, i) => (
+      <li data-reveal style={`--i:${i % 3}`}>
+        <div
+          class="spot group relative flex h-full flex-col rounded-xl border border-line bg-surface p-5 transition-[border-color,transform] duration-300 hover:-translate-y-0.5 hover:border-(--hue)"
+          style={`--hue: var(--hue-${d.hue})`}
+        >
+          <div class="flex items-start gap-3.5">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-(--hue)/30 bg-(--hue)/10 text-(--hue)">
+              <Icon name={d.icon} size={19} />
+            </span>
+            <div class="min-w-0">
+              <h3 class="text-[16px] font-semibold tracking-tight text-fg">
+                {/* The stretched link makes the whole card the target, while the
+                    track chips below stay separately clickable above it. */}
+                <a href={`/learning/${d.slug}/`} class="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-accent">
+                  {d.label}
+                </a>
+              </h3>
+              <p class="mt-0.5 text-[13.5px] leading-relaxed text-muted">{d.blurb}</p>
+            </div>
+          </div>
+
+          {d.tracks.length > 0 && (
+            <ul class="relative z-10 mt-4 flex flex-wrap gap-1.5">
+              {d.tracks.map((t) => (
+                <li>
+                  <a
+                    href={trackUrl(t)}
+                    class="inline-block rounded-md border border-line px-2 py-1 text-[12px] text-muted transition-colors hover:border-(--hue) hover:text-(--hue)"
+                  >
+                    {t.data.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {/* The reader's own progress through the domain. It stays out of
+              sight until they have finished a page in it, so nobody is shown
+              a wall of empty bars. Filled in by ProgressStore, where present. */}
+          <div class="mt-auto pt-5" data-progress-group={d.ids.join(',')}>
+            <div class="domain-meter mb-3 h-1 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label={`Your progress through ${d.label}`}>
+              <div data-progress-bar class="h-full w-0 rounded-full bg-(--hue) transition-[width] duration-700 ease-out"></div>
+            </div>
+            <p class="flex items-center gap-2 font-mono text-[11px] text-subtle">
+              <span class="text-[13px] font-medium text-fg">{d.count}</span> pages
+              <span class="domain-done text-(--hue)">· <span data-progress-done>0</span> done</span>
+              <Icon name="arrow-right" size={14} class="ml-auto transition-[color,transform] group-hover:translate-x-0.5 group-hover:text-(--hue)" />
+            </p>
+          </div>
+        </div>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  [data-progress-group]:not(.has-progress) :is(.domain-meter, .domain-done) { display: none; }
+</style>

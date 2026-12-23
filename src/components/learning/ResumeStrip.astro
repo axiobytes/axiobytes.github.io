@@ -1,0 +1,54 @@
+---
+/**
+ * "Pick up where you left off" — one line, for a reader who has been here.
+ *
+ * Rendered hidden and filled in on the client from the progress this browser
+ * has saved. A first-time visitor has none, so for them it never appears and
+ * nothing is fetched. Needs <ProgressStore /> on the page.
+ */
+import Icon from '../ui/Icon.astro';
+
+interface Props { class?: string }
+const { class: cls } = Astro.props;
+---
+
+<a
+  data-resume
+  hidden
+  class:list={['spot group flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-accent-border bg-accent-tint px-5 py-4', cls]}
+>
+  <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-accent-contrast">
+    <Icon name="play" size={16} />
+  </span>
+  <span class="min-w-0">
+    <span class="block font-mono text-[11px] tracking-wider text-accent uppercase" data-resume-kicker>Pick up where you left off</span>
+    <span class="block truncate text-[15px] font-medium text-fg" data-resume-title></span>
+  </span>
+  <span class="ml-auto flex items-center gap-1.5 text-[13.5px] font-medium text-accent">
+    Continue
+    <Icon name="arrow-right" size={15} class="transition-transform group-hover:translate-x-0.5" />
+  </span>
+</a>
+
+<script>
+  import { loadProgressIndex, savedProgress, resumePoint } from '../../lib/client/progress-index';
+
+  async function fill() {
+    const strips = [...document.querySelectorAll<HTMLAnchorElement>('[data-resume]')];
+    const state = savedProgress();
+    if (!strips.length || !state) return;
+    const index = await loadProgressIndex();
+    const point = index && resumePoint(index, state);
+    if (!point) return;
+
+    for (const strip of strips) {
+      strip.href = point.url;
+      const kicker = strip.querySelector('[data-resume-kicker]');
+      const title = strip.querySelector('[data-resume-title]');
+      if (kicker) kicker.textContent = (point.upNext ? 'Up next' : 'Last completed') + (point.trackTitle ? ` · ${point.trackTitle}` : '');
+      if (title) title.textContent = point.title;
+      strip.hidden = false;
+    }
+  }
+  fill();
+</script>
