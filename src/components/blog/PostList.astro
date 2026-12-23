@@ -1,0 +1,38 @@
+---
+/**
+ * Posts, newest first, one per row: when, what, what it is about, how long.
+ * Shared by the archive and the per-tag pages, so they cannot drift apart.
+ */
+import type { CollectionEntry } from 'astro:content';
+import Icon from '../ui/Icon.astro';
+
+interface Props { posts: CollectionEntry<'posts'>[] }
+const { posts } = Astro.props;
+
+const sorted = [...posts].sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+const url = (p: CollectionEntry<'posts'>) => p.data.url ?? `/blog/${p.id}/`;
+const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const minutes = (p: CollectionEntry<'posts'>) =>
+  Math.max(1, Math.round((p.body ?? '').replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length / 200));
+---
+
+<ul class="border-t border-line" data-posts>
+  {
+    sorted.map((p) => (
+      <li data-post data-tags={` ${p.data.tags.join(' ')} `}>
+        <a href={url(p)} class="group grid gap-x-8 gap-y-1.5 border-b border-line py-5 sm:grid-cols-[7.5rem_minmax(0,1fr)_auto] sm:items-baseline">
+          <time datetime={p.data.date.toISOString().slice(0, 10)} class="font-mono text-[12px] text-subtle">{fmt(p.data.date)}</time>
+          <span>
+            <span class="block text-[17px] font-medium tracking-tight text-fg transition-colors group-hover:text-accent">{p.data.title}</span>
+            <span class="mt-1.5 line-clamp-2 block max-w-2xl text-[14px] leading-relaxed text-muted">{p.data.description}</span>
+            <span class="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-subtle">
+              {p.data.tags.map((t) => <span class="rounded border border-line px-1.5 py-0.5">{t.replace(/-/g, ' ')}</span>)}
+              <span>{minutes(p)} min read</span>
+            </span>
+          </span>
+          <Icon name="arrow-right" size={16} class="hidden text-subtle transition-[color,transform] group-hover:translate-x-1 group-hover:text-accent sm:block" />
+        </a>
+      </li>
+    ))
+  }
+</ul>

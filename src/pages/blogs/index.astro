@@ -1,22 +1,26 @@
 ---
 /**
- * The blog archive, grouped by tag.
+ * The blog archive.
  *
  * Jekyll listed the seven categories by hand in a Liquid split string, and
  * maintained a separate page per category under blogs/. Both are derived here:
- * the groups come from the tags posts actually carry.
+ * the tags come from the ones posts actually carry. Each tag still has its own
+ * page (/blogs/<tag>/) — the chips link there, and with scripting they filter
+ * this list in place instead.
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import Breadcrumb from '../../components/ui/Breadcrumb.astro';
+import PageHero from '../../components/ui/PageHero.astro';
+import Icon from '../../components/ui/Icon.astro';
+import PostList from '../../components/blog/PostList.astro';
 import { getCollection } from 'astro:content';
 import { isPublished } from '../../lib/content';
 
-const posts = (await getCollection('posts', isPublished)).sort(
-  (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
-);
-
+const posts = await getCollection('posts', isPublished);
 const tags = [...new Set(posts.flatMap((p) => p.data.tags))].sort();
-const postUrl = (p: (typeof posts)[number]) => p.data.url ?? `/blog/${p.id}/`;
+const years = [...new Set(posts.map((p) => p.data.date.getUTCFullYear()))];
+
+const chip =
+  'inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-[13px] text-muted transition-colors hover:border-line-strong hover:text-fg aria-[current=true]:border-accent-border aria-[current=true]:bg-accent-tint aria-[current=true]:text-accent';
 ---
 
 <BaseLayout
@@ -24,44 +28,73 @@ const postUrl = (p: (typeof posts)[number]) => p.data.url ?? `/blog/${p.id}/`;
   description={`${posts.length} posts across ${tags.length} topics — data plane, system design, DSA, finance and the occasional aside.`}
   indexable={false}
 >
-  <section class="mx-auto max-w-(--container-wide) px-5 pt-10 sm:px-8">
-    <Breadcrumb items={[{ label: 'Blog' }]} />
-    <header class="mt-6">
-      <p class="font-mono text-[12px] tracking-wide text-subtle uppercase">// JOURNAL</p>
-      <h1 class="mt-2 text-3xl font-semibold tracking-tight text-fg sm:text-4xl">Archive</h1>
-      <p class="mt-3 text-[17px] text-muted">{posts.length} posts</p>
-    </header>
+  <PageHero
+    kicker="Journal"
+    title="Writing"
+    crumbs={[{ label: 'Blog' }]}
+    figures={[
+      { n: posts.length, label: 'posts' },
+      { n: tags.length, label: 'topics' },
+    ]}
+  >
+    Longer pieces than the notebook holds: things worked out once and written down properly.
+    {years.length > 1 ? ` ${Math.min(...years)} to ${Math.max(...years)}.` : ''}
 
-    <ul class="mt-6 flex flex-wrap gap-2">
+    <Fragment slot="actions">
+      <a href="/rss.xml" class="btn btn-ghost"><Icon name="rss" size={15} /> RSS feed</a>
+    </Fragment>
+  </PageHero>
+
+  <section class="mx-auto max-w-(--container-wide) px-5 pt-8 sm:px-8" data-archive>
+    <nav class="flex flex-wrap items-center gap-2" aria-label="Topics">
+      <a href="/blogs/" data-tag="" aria-current="true" class={chip}>
+        All <span class="font-mono text-[11px] opacity-70">{posts.length}</span>
+      </a>
       {
         tags.map((t) => (
-          <li>
-            <a
-              href={`/blogs/${t}/`}
-              class="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-[13px] text-muted transition-colors hover:border-accent-border hover:text-accent"
-            >
-              {t.replace(/-/g, ' ')}
-              <span class="font-mono text-[11px] text-subtle">
-                {posts.filter((p) => p.data.tags.includes(t)).length}
-              </span>
-            </a>
-          </li>
+          <a href={`/blogs/${t}/`} data-tag={t} class={chip}>
+            {t.replace(/-/g, ' ')}
+            <span class="font-mono text-[11px] opacity-70">{posts.filter((p) => p.data.tags.includes(t)).length}</span>
+          </a>
         ))
       }
-    </ul>
+    </nav>
 
-    <ul class="mt-8 divide-y divide-line border-y border-line">
-      {
-        posts.map((p) => (
-          <li>
-            <a href={postUrl(p)} class="group flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3.5">
-              <span class="font-mono text-[12px] text-subtle">{p.data.date.toISOString().slice(0, 10)}</span>
-              <span class="text-[15px] text-fg group-hover:text-accent">{p.data.title}</span>
-              <span class="ml-auto font-mono text-[11px] text-subtle">{p.data.tags[0]}</span>
-            </a>
-          </li>
-        ))
-      }
-    </ul>
+    <div class="mt-8">
+      <PostList posts={posts} />
+    </div>
   </section>
 </BaseLayout>
+
+<script>
+  const archive = document.querySelector<HTMLElement>('[data-archive]');
+  if (archive) {
+    const chips = [...archive.querySelectorAll<HTMLAnchorElement>('[data-tag]')];
+    const rows = [...archive.querySelectorAll<HTMLElement>('[data-post]')];
+    const known = new Set(chips.map((c) => c.dataset.tag));
+
+    const show = (tag: string, record = true) => {
+      for (const c of chips) {
+        if (c.dataset.tag === tag) c.setAttribute('aria-current', 'true');
+        else c.removeAttribute('aria-current');
+      }
+      for (const r of rows) r.hidden = tag !== '' && !r.dataset.tags!.includes(` ${tag} `);
+      if (record) {
+        const url = new URL(location.href);
+        if (tag) url.searchParams.set('tag', tag);
+        else url.searchParams.delete('tag');
+        history.replaceState(history.state, '', url);
+      }
+    };
+
+    for (const c of chips) {
+      c.addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        show(c.dataset.tag ?? '');
+      });
+    }
+    const initial = new URLSearchParams(location.search).get('tag') ?? '';
+    if (initial && known.has(initial)) show(initial, false);
+  }
+</script>
