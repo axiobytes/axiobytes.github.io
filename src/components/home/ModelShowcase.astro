@@ -1,0 +1,233 @@
+---
+/**
+ * The AxioByte showcase: the 3D models, playable in place.
+ *
+ * A stage and a list. Picking a model swaps the poster on the stage; pressing
+ * play loads the real experience into the stage as an iframe. Nothing 3D is
+ * downloaded until that press — the posters are ordinary lazy images — so the
+ * section costs a visitor who scrolls past it a few dozen kilobytes.
+ *
+ * Every control is a real link to the experience's own page. Scripting turns
+ * them into in-place behaviour; without it, or on a screen too small to make a
+ * 3D scene usable inside a card, they simply navigate there.
+ */
+import { axiobyteManifest, allExperiences, experienceUrl, posterFor } from '../../lib/axiobyte';
+import Icon from '../ui/Icon.astro';
+import SectionHead from '../ui/SectionHead.astro';
+
+const manifest = axiobyteManifest();
+const models = allExperiences(manifest).map((e) => ({
+  ...e,
+  href: experienceUrl(e),
+  poster: posterFor(e),
+}));
+---
+
+<section class="mx-auto mt-28 max-w-(--container-wide) px-5 sm:px-8">
+  <SectionHead
+    kicker="AxioByte · Interactive 3D"
+    title="Systems you can take apart."
+    href="/axiobyte/"
+    linkLabel={`All ${models.length} models`}
+  >
+    The hardware a packet actually touches, as 3D models built from code. Orbit them, click a
+    part, and follow the data through — the same scenes the AxioByte videos are rendered from.
+  </SectionHead>
+
+  <div
+    id="showcase"
+    class="mt-8 grid overflow-hidden rounded-xl border border-line-strong bg-surface shadow-card lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)]"
+    data-reveal
+  >
+    {/* The stage. Its colour is the experiences' own backdrop, in both themes. */}
+    <div class="relative aspect-[16/10] overflow-hidden bg-[#16191e]" data-stage>
+      {
+        models.map((m, i) =>
+          m.poster ? (
+            <img
+              src={m.poster}
+              alt={`3D model: ${m.title}`}
+              width="1280"
+              height="800"
+              loading="lazy"
+              decoding="async"
+              data-poster={i}
+              class:list={[
+                'absolute inset-0 h-full w-full object-cover transition-[opacity,transform] duration-500 ease-out',
+                i === 0 ? 'opacity-100' : 'scale-[1.03] opacity-0',
+              ]}
+            />
+          ) : (
+            <div
+              data-poster={i}
+              class:list={[
+                'bg-grid absolute inset-0 flex items-center justify-center text-white/30 transition-opacity duration-500',
+                i === 0 ? 'opacity-100' : 'opacity-0',
+              ]}
+            >
+              <Icon name="cube" size={72} weight={1} />
+            </div>
+          ),
+        )
+      }
+
+      <div data-frame class="absolute inset-0" hidden></div>
+
+      <div data-overlay class="pointer-events-none absolute inset-0 flex items-end justify-between gap-3 bg-linear-to-t from-black/70 via-transparent to-transparent p-4 sm:p-5">
+        <a
+          data-launch
+          href={models[0]?.href}
+          class="btn btn-primary pointer-events-auto shadow-[0_8px_30px_-6px_rgb(0_0_0/0.7)]"
+        >
+          <Icon name="play" size={15} />
+          <span data-launch-label>Explore in 3D</span>
+        </a>
+        <span class="hidden items-center gap-2 font-mono text-[11px] text-white/70 sm:flex">
+          <Icon name="cube" size={14} /> drag to orbit · scroll to zoom · click a part
+        </span>
+      </div>
+
+      <button
+        type="button"
+        data-close
+        hidden
+        class="absolute top-3 right-3 flex items-center gap-1.5 rounded-md border border-white/20 bg-black/60 px-2.5 py-1.5 text-[12px] text-white backdrop-blur transition-colors hover:bg-black/80"
+      >
+        <Icon name="close" size={13} /> Close
+      </button>
+    </div>
+
+    <div class="flex flex-col border-t border-line lg:border-t-0 lg:border-l">
+      <ul class="flex-1 divide-y divide-line" aria-label="AxioByte models">
+        {
+          models.map((m, i) => (
+            <li>
+              <a
+                href={m.href}
+                aria-current={i === 0 ? 'true' : undefined}
+                data-model={i}
+                data-href={m.href}
+                data-title={m.title}
+                class="model group relative block px-5 py-3.5 outline-offset-[-2px] transition-colors hover:bg-surface-hover aria-[current=true]:bg-raised"
+              >
+                <span class="absolute inset-y-0 left-0 w-0.5 scale-y-0 bg-accent transition-transform duration-300 group-aria-[current=true]:scale-y-100"></span>
+                <span class="flex items-baseline gap-3">
+                  <span class="text-[14.5px] font-medium text-fg">{m.title}</span>
+                  <span class="ml-auto shrink-0 font-mono text-[10.5px] tracking-wider text-subtle uppercase group-aria-[current=true]:text-accent">
+                    {m.domainTitle}
+                  </span>
+                </span>
+                <span class="model-body grid transition-[grid-template-rows] duration-300 ease-out">
+                  <span class="overflow-hidden">
+                    <span class="block pt-2 text-[13px] leading-relaxed text-muted">{m.summary}</span>
+                    {m.tags && m.tags.length > 0 && (
+                      <span class="flex flex-wrap gap-1.5 pt-2.5">
+                        {m.tags.slice(0, 5).map((t) => (
+                          <span class="rounded border border-line px-1.5 py-0.5 font-mono text-[10.5px] text-subtle">{t}</span>
+                        ))}
+                      </span>
+                    )}
+                  </span>
+                </span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="border-t border-line px-5 py-3 font-mono text-[11px] text-subtle">
+        release {manifest.version} · built in <a href="https://github.com/Ajay3007/axiobyte-studio" target="_blank" rel="noopener noreferrer" class="text-muted underline-offset-2 hover:text-accent hover:underline">axiobyte-studio</a>
+      </p>
+    </div>
+  </div>
+</section>
+
+<style>
+  /* Only the selected model shows its description. With scripting off every
+     row is a plain link and they all stay open, which is the readable default. */
+  :global(html.js) .model-body { grid-template-rows: 0fr; }
+  :global(html.js) .model[aria-current='true'] .model-body { grid-template-rows: 1fr; }
+</style>
+
+<script>
+  function init(root: HTMLElement) {
+    const tabs = [...root.querySelectorAll<HTMLAnchorElement>('[data-model]')];
+    const posters = [...root.querySelectorAll<HTMLElement>('[data-poster]')];
+    const frame = root.querySelector<HTMLElement>('[data-frame]');
+    const overlay = root.querySelector<HTMLElement>('[data-overlay]');
+    const launch = root.querySelector<HTMLAnchorElement>('[data-launch]');
+    const close = root.querySelector<HTMLButtonElement>('[data-close]');
+    if (!frame || !overlay || !launch || !close || !tabs.length) return;
+
+    // A 3D scene with its own controls needs room; below this the link just
+    // opens the experience's own page, which is laid out for a small screen.
+    const roomy = window.matchMedia('(min-width: 900px)');
+    let current = 0;
+
+    function stop() {
+      frame!.replaceChildren();
+      frame!.hidden = true;
+      close!.hidden = true;
+      overlay!.hidden = false;
+    }
+
+    function select(i: number) {
+      if (i !== current) stop();
+      current = i;
+      tabs.forEach((t, j) => {
+        if (i === j) t.setAttribute('aria-current', 'true');
+        else t.removeAttribute('aria-current');
+      });
+      posters.forEach((p) => {
+        const on = Number(p.dataset.poster) === i;
+        p.classList.toggle('opacity-100', on);
+        p.classList.toggle('opacity-0', !on);
+        p.classList.toggle('scale-[1.03]', !on);
+      });
+      launch!.href = tabs[i]!.dataset.href!;
+    }
+
+    function play() {
+      const tab = tabs[current]!;
+      const iframe = document.createElement('iframe');
+      iframe.src = tab.dataset.href!;
+      iframe.title = `${tab.dataset.title} — interactive 3D model`;
+      iframe.className = 'h-full w-full border-0';
+      iframe.allow = 'fullscreen';
+      frame!.replaceChildren(iframe);
+      frame!.hidden = false;
+      close!.hidden = false;
+      overlay!.hidden = true;
+    }
+
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', (e) => {
+        // A second click on the selected model follows the link to its page.
+        if (i === current && !frame!.hidden) return;
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        if (i !== current) {
+          e.preventDefault();
+          select(i);
+        } else if (roomy.matches) {
+          e.preventDefault();
+          play();
+        }
+      });
+    });
+
+    launch.addEventListener('click', (e) => {
+      if (!roomy.matches || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      play();
+    });
+    close.addEventListener('click', () => {
+      stop();
+      launch.focus();
+    });
+    roomy.addEventListener('change', (e) => {
+      if (!e.matches) stop();
+    });
+  }
+
+  const root = document.getElementById('showcase');
+  if (root) init(root);
+</script>
