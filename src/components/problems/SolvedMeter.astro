@@ -1,0 +1,78 @@
+---
+/**
+ * How much of a problem set is solved: a ring for the whole, and one bar per
+ * difficulty. Counted from the problems it is given — the home page passes all
+ * of them, a topic page only its own.
+ */
+import type { Problem } from '../../lib/problems';
+
+interface Props {
+  problems: Problem[];
+  /** The sentence beside the ring. */
+  caption?: string;
+}
+const { problems, caption = 'problems solved, with notes on the approach' } = Astro.props;
+
+const total = problems.length;
+const solved = problems.filter((p) => p.data.solved).length;
+const percent = total ? solved / total : 0;
+const rows = (['easy', 'medium', 'hard'] as const).map((d) => {
+  const set = problems.filter((p) => p.data.difficulty === d);
+  return { d, total: set.length, solved: set.filter((p) => p.data.solved).length };
+});
+const RING = 2 * Math.PI * 42;
+const fill = { easy: 'bg-ok', medium: 'bg-warn', hard: 'bg-danger' } as const;
+---
+
+<div>
+  <div class="flex items-center gap-6">
+    <svg viewBox="0 0 100 100" class="h-[6.5rem] w-[6.5rem] shrink-0 -rotate-90" role="img" aria-label={`${solved} of ${total} problems solved`}>
+      <circle cx="50" cy="50" r="42" fill="none" stroke="var(--line)" stroke-width="7"></circle>
+      <circle
+        cx="50"
+        cy="50"
+        r="42"
+        fill="none"
+        stroke="var(--accent)"
+        stroke-width="7"
+        stroke-linecap="round"
+        stroke-dasharray={RING}
+        stroke-dashoffset={RING * (1 - percent)}
+        class="ring-fill"
+        style={`--ring:${RING}`}
+      ></circle>
+    </svg>
+    <div>
+      <p class="font-mono text-[2rem] leading-none font-medium tracking-tight text-fg tabular-nums">
+        {solved}<span class="text-[1rem] text-subtle"> / {total}</span>
+      </p>
+      <p class="mt-2 text-[13.5px] text-muted">{caption}</p>
+    </div>
+  </div>
+
+  <dl class="mt-6 space-y-2.5">
+    {
+      rows.map(({ d, total, solved }) => (
+        <div class="grid grid-cols-[4rem_1fr_auto] items-center gap-3 text-[12.5px]">
+          <dt class="text-muted capitalize">{d}</dt>
+          <dd class="h-1.5 overflow-hidden rounded-full bg-line">
+            <span class:list={['bar-fill block h-full rounded-full', fill[d]]} style={`width:${total ? Math.round((solved / total) * 100) : 0}%`} />
+          </dd>
+          <dd class="font-mono text-[11px] text-subtle tabular-nums">{solved}/{total}</dd>
+        </div>
+      ))
+    }
+  </dl>
+</div>
+
+<style>
+  /* The ring and the bars draw themselves once, on load. */
+  .ring-fill { animation: ring 1.4s var(--ease-out) both; animation-delay: 0.3s; }
+  @keyframes ring {
+    from { stroke-dashoffset: var(--ring); }
+  }
+  .bar-fill { transform-origin: left; animation: bar 1.1s var(--ease-out) both; animation-delay: 0.45s; }
+  @keyframes bar {
+    from { transform: scaleX(0); }
+  }
+</style>

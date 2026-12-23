@@ -1,53 +1,113 @@
 ---
 /**
- * AxioByte — interactive, 3D representations of systems concepts, grouped by
- * domain. Each is the web side of an AxioByte Studio episode: the same scene the
- * video is rendered from, served so it can be explored.
+ * AxioByte — interactive, 3D representations of systems concepts. Each is the
+ * web side of an AxioByte Studio episode: the same scene the video is rendered
+ * from, served so it can be explored.
+ *
+ * One wall of posters, with the domains as a filter above it. Each domain also
+ * keeps its own page (/axiobyte/<domain>/), which is where its chip on a card
+ * leads and what the filter falls back to with scripting off.
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import Breadcrumb from '../../components/ui/Breadcrumb.astro';
+import PageHero from '../../components/ui/PageHero.astro';
+import Icon from '../../components/ui/Icon.astro';
 import ExperienceCard from '../../components/ui/ExperienceCard.astro';
 import { axiobyteManifest } from '../../lib/axiobyte';
 
 const manifest = axiobyteManifest();
-const count = manifest.domains.reduce((n, d) => n + d.experiences.length, 0);
+const domains = manifest.domains.filter((d) => d.experiences.length > 0);
+const count = domains.reduce((n, d) => n + d.experiences.length, 0);
+
+const chip =
+  'inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-[13px] text-muted transition-colors hover:border-line-strong hover:text-fg aria-[current=true]:border-accent-border aria-[current=true]:bg-accent-tint aria-[current=true]:text-accent';
 ---
 
 <BaseLayout
   title="AxioByte"
   description="Interactive 3D models of high-performance systems: NICs, PCIe, DMA, RSS and DPDK — the same scenes the AxioByte videos are made from."
 >
-  <section class="mx-auto max-w-(--container-wide) px-5 pt-10 sm:px-8">
-    <Breadcrumb items={[{ label: 'AxioByte' }]} />
-    <header class="mt-6">
-      <p class="font-mono text-[12px] tracking-wide text-subtle uppercase">// INTERACTIVE SYSTEMS</p>
-      <h1 class="mt-2 text-3xl font-semibold tracking-tight text-fg sm:text-4xl">AxioByte</h1>
-      <p class="mt-3 max-w-2xl text-[17px] text-muted">
-        Systems concepts you can take apart. Each model here is the same 3D scene an AxioByte video is
-        rendered from — orbit it, click a part, and follow the data through it.
-      </p>
-      <p class="mt-2 font-mono text-[12px] text-subtle">{count} interactive {count === 1 ? 'model' : 'models'} · release {manifest.version}</p>
-    </header>
+  <PageHero
+    kicker="AxioByte · Interactive 3D"
+    title="Systems you can take apart."
+    crumbs={[{ label: 'AxioByte' }]}
+    figures={[
+      { n: count, label: count === 1 ? 'model' : 'models' },
+      { n: domains.length, label: 'domains' },
+    ]}
+  >
+    The hardware a packet actually touches, as 3D models built from code. Each one is the same
+    scene an AxioByte video is rendered from — orbit it, click a part, and follow the data through.
 
-    {
-      manifest.domains.map((d) => (
-        <section class="mt-10">
-          <div class="flex items-baseline gap-3">
-            <h2 class="text-xl font-semibold text-fg">
-              <a href={`/axiobyte/${d.id}/`} class="hover:text-accent">{d.title}</a>
-            </h2>
-            <span class="font-mono text-[11px] text-subtle">{d.experiences.length}</span>
-          </div>
-          <p class="mt-1 max-w-2xl text-[14px] text-subtle">{d.summary}</p>
-          <ul class="mt-4 grid gap-3 lg:grid-cols-2">
-            {d.experiences.map((e) => (
-              <li>
-                <ExperienceCard experience={e} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))
-    }
+    <Fragment slot="actions">
+      <a href="https://github.com/Ajay3007/axiobyte-studio" target="_blank" rel="noopener noreferrer" class="btn btn-ghost">
+        <Icon name="github" size={15} /> axiobyte-studio <Icon name="arrow-up-right" size={14} />
+      </a>
+      <span class="font-mono text-[12px] text-subtle">release {manifest.version}</span>
+    </Fragment>
+  </PageHero>
+
+  <section class="mx-auto max-w-(--container-wide) px-5 pt-8 sm:px-8" data-wall>
+    <nav class="flex flex-wrap items-center gap-2" aria-label="Domains">
+      <a href="/axiobyte/" data-filter="" aria-current="true" class={chip}>
+        All <span class="font-mono text-[11px] opacity-70">{count}</span>
+      </a>
+      {
+        domains.map((d) => (
+          <a href={`/axiobyte/${d.id}/`} data-filter={d.id} data-summary={d.summary} class={chip}>
+            {d.title} <span class="font-mono text-[11px] opacity-70">{d.experiences.length}</span>
+          </a>
+        ))
+      }
+    </nav>
+    <p class="mt-4 min-h-[1.5rem] max-w-3xl text-[14px] leading-relaxed text-subtle" data-wall-summary aria-live="polite"></p>
+
+    <ul class="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {
+        domains.flatMap((d) =>
+          d.experiences.map((e, i) => (
+            <li data-reveal style={`--i:${i % 3}`}>
+              <ExperienceCard experience={e} domain={d} level="h2" />
+            </li>
+          )),
+        )
+      }
+    </ul>
   </section>
 </BaseLayout>
+
+<script>
+  /* The domain chips are links to each domain's own page. Here they filter
+     the wall in place instead, and the address keeps the choice. */
+  const wall = document.querySelector<HTMLElement>('[data-wall]');
+  if (wall) {
+    const chips = [...wall.querySelectorAll<HTMLAnchorElement>('[data-filter]')];
+    const cards = [...wall.querySelectorAll<HTMLElement>('[data-experience]')];
+    const summary = wall.querySelector<HTMLElement>('[data-wall-summary]');
+    const known = new Set(chips.map((c) => c.dataset.filter));
+
+    const show = (domain: string, record = true) => {
+      for (const c of chips) {
+        if (c.dataset.filter === domain) c.setAttribute('aria-current', 'true');
+        else c.removeAttribute('aria-current');
+      }
+      for (const card of cards) card.parentElement!.hidden = domain !== '' && card.dataset.domain !== domain;
+      if (summary) summary.textContent = chips.find((c) => c.dataset.filter === domain)?.dataset.summary ?? '';
+      if (record) {
+        const url = new URL(location.href);
+        if (domain) url.searchParams.set('domain', domain);
+        else url.searchParams.delete('domain');
+        history.replaceState(history.state, '', url);
+      }
+    };
+
+    for (const c of chips) {
+      c.addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        show(c.dataset.filter ?? '');
+      });
+    }
+    const initial = new URLSearchParams(location.search).get('domain') ?? '';
+    if (initial && known.has(initial)) show(initial, false);
+  }
+</script>

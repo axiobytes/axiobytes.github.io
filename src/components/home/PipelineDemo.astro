@@ -1,0 +1,375 @@
+---
+/**
+ * The hero's packet pipeline — a small, honest simulation of the thing this
+ * site is about.
+ *
+ * Packets enter on the left and are carried through five stages. Each stage
+ * takes a little time, DPI the most, so a burst visibly queues in front of it;
+ * a packet flagged as a threat is dropped there instead of forwarded. The
+ * counters are the simulation's own — nothing here is a claim about a real
+ * system, which is what the "simulated" label is for.
+ *
+ * The stages are real buttons over a decorative canvas. Each one opens a line
+ * about what it does and a link to the notebook page that covers it, so the
+ * animation is a way into the content. With scripting off the first stage's
+ * text is simply shown; with reduced motion the packets are drawn once, still.
+ */
+import { PIPELINE_STAGES } from '../../consts';
+import Icon from '../ui/Icon.astro';
+---
+
+<div
+  id="pipeline"
+  class="relative overflow-hidden rounded-xl border border-line-strong bg-surface/80 shadow-pop backdrop-blur"
+>
+  <div class="flex items-center justify-between gap-3 border-b border-line px-5 py-3 font-mono text-[11px] tracking-wide text-subtle">
+    <span>pipeline · sase.dpi</span>
+    <span class="flex items-center gap-2">
+      <span class="h-1.5 w-1.5 rounded-full bg-accent text-accent" style="animation: pulse-dot 2.4s ease-out infinite"></span>
+      simulated
+    </span>
+  </div>
+
+  <div class="relative px-3 pt-7 pb-2 sm:px-5">
+    <canvas data-pipeline-canvas class="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true"></canvas>
+
+    <div class="relative grid grid-cols-5" role="tablist" aria-label="Pipeline stages">
+      {
+        PIPELINE_STAGES.map((s, i) => (
+          <button
+            type="button"
+            role="tab"
+            id={`stage-tab-${s.id}`}
+            aria-selected={i === 0 ? 'true' : 'false'}
+            aria-controls={`stage-panel-${s.id}`}
+            tabindex={i === 0 ? 0 : -1}
+            data-stage={s.id}
+            class="stage group flex flex-col items-center gap-2.5 rounded-lg py-1 outline-offset-4"
+          >
+            <span class="stage-box flex h-10 w-10 items-center justify-center rounded-md border border-line-strong bg-bg font-mono text-[12px] text-subtle transition-colors group-hover:border-accent group-hover:text-accent group-aria-selected:border-accent group-aria-selected:text-accent">
+              {String(i + 1).padStart(2, '0')}
+            </span>
+            <span class="font-mono text-[10.5px] tracking-[0.16em] text-subtle transition-colors group-hover:text-fg group-aria-selected:text-fg">
+              {s.label}
+            </span>
+          </button>
+        ))
+      }
+    </div>
+  </div>
+
+  <div class="mx-5 mt-3 min-h-[7.25rem] rounded-lg border border-line bg-bg/60 px-4 py-3.5 sm:min-h-[6.5rem]">
+    {
+      PIPELINE_STAGES.map((s, i) => (
+        <div
+          role="tabpanel"
+          id={`stage-panel-${s.id}`}
+          aria-labelledby={`stage-tab-${s.id}`}
+          hidden={i !== 0}
+        >
+          <p class="flex items-baseline gap-2 text-[13.5px] font-medium text-fg">
+            <span class="font-mono text-[11px] text-accent">{String(i + 1).padStart(2, '0')}</span>
+            {s.title}
+          </p>
+          <p class="mt-1.5 text-[13.5px] leading-relaxed text-muted">{s.text}</p>
+          <a href={s.href} class="mt-2 inline-flex items-center gap-1 text-[12.5px] text-accent hover:underline">
+            {s.linkLabel}
+            <Icon name="arrow-right" size={13} />
+          </a>
+        </div>
+      ))
+    }
+  </div>
+
+  <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 px-5 py-4">
+    <dl class="flex gap-6 font-mono">
+      <div>
+        <dt class="text-[10px] tracking-[0.16em] text-subtle uppercase">Received</dt>
+        <dd data-pipeline-rx class="mt-1 text-[17px] text-fg tabular-nums">0</dd>
+      </div>
+      <div>
+        <dt class="text-[10px] tracking-[0.16em] text-subtle uppercase">Forwarded</dt>
+        <dd data-pipeline-fwd class="mt-1 text-[17px] text-fg tabular-nums">0</dd>
+      </div>
+      <div>
+        <dt class="text-[10px] tracking-[0.16em] text-subtle uppercase">Blocked</dt>
+        <dd data-pipeline-drop class="mt-1 text-[17px] text-danger tabular-nums">0</dd>
+      </div>
+    </dl>
+
+    <div data-pipeline-controls class="flex gap-2" hidden>
+      <button
+        type="button"
+        data-pipeline-burst
+        class="inline-flex items-center gap-1.5 rounded-md border border-line-strong px-2.5 py-1.5 text-[12.5px] text-fg transition-colors hover:border-accent hover:text-accent"
+      >
+        <Icon name="zap" size={13} /> Send a burst
+      </button>
+      <button
+        type="button"
+        data-pipeline-threat
+        class="inline-flex items-center gap-1.5 rounded-md border border-line-strong px-2.5 py-1.5 text-[12.5px] text-fg transition-colors hover:border-danger hover:text-danger"
+      >
+        <Icon name="shield" size={13} /> Inject a threat
+      </button>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* A stage box glows for a moment as a packet passes through it. `--heat`
+     is written by the simulation, 0 to 1. */
+  .stage-box {
+    box-shadow: 0 0 0 calc(var(--heat, 0) * 3px)
+      color-mix(in oklab, var(--stage-glow, var(--accent)) calc(var(--heat, 0) * 38%), transparent);
+  }
+</style>
+
+<script>
+  /** Positions are fractions of the canvas width; the five stages sit at the
+      centres of five equal columns, matching the grid of buttons above them. */
+  const STAGE_X = [0.1, 0.3, 0.5, 0.7, 0.9];
+  /** Relative time a packet spends inside each stage. DPI is the slow one. */
+  const SERVICE = [0.55, 0.7, 0.6, 1.9, 0.5];
+  const DPI = 3;
+
+  interface Packet {
+    x: number;
+    threat: boolean;
+    /** Injected by the reader, so its fate is worth pointing out. */
+    mine: boolean;
+    dropped: boolean;
+    fall: number;
+    seen: number;
+  }
+
+  function init(root: HTMLElement) {
+    const canvas = root.querySelector<HTMLCanvasElement>('[data-pipeline-canvas]');
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const boxes = tabs.map((t) => t.querySelector<HTMLElement>('.stage-box')!);
+    const panels = [...root.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+    const out = {
+      rx: root.querySelector<HTMLElement>('[data-pipeline-rx]'),
+      fwd: root.querySelector<HTMLElement>('[data-pipeline-fwd]'),
+      drop: root.querySelector<HTMLElement>('[data-pipeline-drop]'),
+    };
+    const controls = root.querySelector<HTMLElement>('[data-pipeline-controls]');
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx || tabs.length !== STAGE_X.length) return;
+
+    /* ── stage tabs ──────────────────────────────────────────────────────── */
+    function select(i: number, focus = false) {
+      tabs.forEach((t, j) => {
+        t.setAttribute('aria-selected', String(i === j));
+        t.tabIndex = i === j ? 0 : -1;
+        panels[j]!.hidden = i !== j;
+      });
+      if (focus) tabs[i]!.focus();
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => select(i));
+      t.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'mouse') select(i);
+      });
+      t.addEventListener('keydown', (e) => {
+        const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        select((i + step + tabs.length) % tabs.length, true);
+      });
+    });
+
+    /* ── drawing surface ─────────────────────────────────────────────────── */
+    let w = 0, h = 0, trackY = 0;
+    const colour = { accent: '#22d3ee', danger: '#ef4444', line: '#2a3142' };
+    function readTheme() {
+      const cs = getComputedStyle(root);
+      colour.accent = cs.getPropertyValue('--accent').trim() || colour.accent;
+      colour.danger = cs.getPropertyValue('--danger').trim() || colour.danger;
+      colour.line = cs.getPropertyValue('--line-strong').trim() || colour.line;
+    }
+    function resize() {
+      const r = canvas!.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = r.width;
+      h = r.height;
+      canvas!.width = Math.round(w * dpr);
+      canvas!.height = Math.round(h * dpr);
+      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // The track runs through the middle of the numbered boxes.
+      const b = boxes[0]!.getBoundingClientRect();
+      trackY = b.top - r.top + b.height / 2;
+    }
+
+    /* ── simulation ──────────────────────────────────────────────────────── */
+    const packets: Packet[] = [];
+    const heat = STAGE_X.map(() => 0);
+    const counts = { rx: 0, fwd: 0, drop: 0 };
+    let queue = 0; // packets waiting to be released onto the wire
+    let spawnIn = 0.4;
+    let dropFlash = 0;
+
+    const stageAt = (x: number) => STAGE_X.findIndex((sx) => Math.abs(x - sx) < 0.035);
+
+    function spawn(threat = false, mine = false) {
+      packets.push({ x: -0.03, threat, mine, dropped: false, fall: 0, seen: -1 });
+    }
+
+    function step(dt: number) {
+      spawnIn -= dt;
+      if (spawnIn <= 0) {
+        // Roughly one packet in sixteen of the background traffic is hostile.
+        spawn(Math.random() < 0.06);
+        spawnIn = 0.32 + Math.random() * 0.6;
+      }
+      if (queue > 0 && (packets.length === 0 || packets[packets.length - 1]!.x > 0.012)) {
+        spawn(false);
+        queue--;
+      }
+
+      // Front to back, so each packet can see the one ahead of it and queue.
+      packets.sort((a, b) => b.x - a.x);
+      let ahead = Infinity;
+      for (const p of packets) {
+        if (p.dropped) {
+          p.fall += dt;
+          continue;
+        }
+        const s = stageAt(p.x);
+        const speed = 0.2 / (s === -1 ? 0.5 : SERVICE[s]!);
+        p.x = Math.min(p.x + speed * dt, ahead - 0.022);
+        ahead = p.x;
+
+        if (s !== -1 && p.seen < s && p.x >= STAGE_X[s]!) {
+          p.seen = s;
+          heat[s] = 1;
+          if (s === 0) counts.rx++;
+          if (s === DPI && p.threat) {
+            p.dropped = true;
+            counts.drop++;
+            dropFlash = 1;
+            // The reader asked to see a threat handled: show where it happened.
+            if (p.mine) select(DPI);
+          }
+        }
+      }
+      for (let i = packets.length - 1; i >= 0; i--) {
+        const p = packets[i]!;
+        if (p.dropped ? p.fall > 0.9 : p.x > 1.04) {
+          if (!p.dropped) counts.fwd++;
+          packets.splice(i, 1);
+        }
+      }
+      for (let i = 0; i < heat.length; i++) heat[i] = Math.max(0, heat[i]! - dt * 2.6);
+      dropFlash = Math.max(0, dropFlash - dt * 1.4);
+    }
+
+    function draw() {
+      ctx!.clearRect(0, 0, w, h);
+
+      // The wire: faint, fading out at both ends.
+      const g = ctx!.createLinearGradient(0, 0, w, 0);
+      g.addColorStop(0, 'transparent');
+      g.addColorStop(0.08, colour.line);
+      g.addColorStop(0.92, colour.line);
+      g.addColorStop(1, 'transparent');
+      ctx!.strokeStyle = g;
+      ctx!.lineWidth = 1;
+      ctx!.setLineDash([3, 5]);
+      ctx!.beginPath();
+      ctx!.moveTo(0, trackY + 0.5);
+      ctx!.lineTo(w, trackY + 0.5);
+      ctx!.stroke();
+      ctx!.setLineDash([]);
+
+      for (const p of packets) {
+        const x = p.x * w;
+        const y = trackY + (p.dropped ? p.fall * p.fall * 46 : 0);
+        const alpha = p.dropped ? Math.max(0, 1 - p.fall / 0.9) : 1;
+        const c = p.threat ? colour.danger : colour.accent;
+        // A short tail behind a moving packet; none once it has been dropped.
+        if (!p.dropped) {
+          for (let k = 1; k <= 4; k++) {
+            ctx!.globalAlpha = alpha * (0.22 - k * 0.045);
+            ctx!.fillStyle = c;
+            ctx!.fillRect(x - 3 - k * 6, y - 2, 4, 4);
+          }
+        }
+        ctx!.globalAlpha = alpha;
+        ctx!.shadowColor = c;
+        ctx!.shadowBlur = 10;
+        ctx!.fillStyle = c;
+        ctx!.fillRect(x - 3.5, y - 3.5, 7, 7);
+        ctx!.shadowBlur = 0;
+      }
+      ctx!.globalAlpha = 1;
+
+      boxes.forEach((b, i) => {
+        const flash = i === DPI ? dropFlash : 0;
+        b.style.setProperty('--heat', Math.max(heat[i]!, flash).toFixed(2));
+        b.style.setProperty('--stage-glow', flash > heat[i]! ? colour.danger : colour.accent);
+      });
+      if (out.rx) out.rx.textContent = counts.rx.toLocaleString('en-IN');
+      if (out.fwd) out.fwd.textContent = counts.fwd.toLocaleString('en-IN');
+      if (out.drop) out.drop.textContent = counts.drop.toLocaleString('en-IN');
+    }
+
+    readTheme();
+    resize();
+    new ResizeObserver(() => { resize(); draw(); }).observe(canvas);
+    document.addEventListener('theme:change', () => { readTheme(); draw(); });
+
+    // Reduced motion: one still frame with a packet between each pair of
+    // stages, and no controls that would start things moving.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      [0.2, 0.4, 0.6, 0.8].forEach((x) =>
+        packets.push({ x, threat: false, mine: false, dropped: false, fall: 0, seen: 9 }),
+      );
+      draw();
+      return;
+    }
+
+    if (controls) controls.hidden = false;
+    root.querySelector('[data-pipeline-burst]')?.addEventListener('click', () => { queue += 14; });
+    root.querySelector('[data-pipeline-threat]')?.addEventListener('click', () => spawn(true, true));
+
+    // Run only while the panel is on screen and the tab is visible.
+    let running = false;
+    let last = 0;
+    let onScreen = true;
+    function frame(now: number) {
+      if (!running) return;
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      step(dt);
+      draw();
+      requestAnimationFrame(frame);
+    }
+    function setRunning(on: boolean) {
+      if (on === running) return;
+      running = on;
+      if (on) {
+        last = performance.now();
+        requestAnimationFrame(frame);
+      }
+    }
+    new IntersectionObserver(([e]) => {
+      onScreen = !!e?.isIntersecting;
+      setRunning(onScreen && !document.hidden);
+    }).observe(root);
+    document.addEventListener('visibilitychange', () => setRunning(onScreen && !document.hidden));
+
+    // Start with traffic already in flight rather than an empty wire. The
+    // counters then start from what is on the wire, so "forwarded" can never
+    // run ahead of "received".
+    for (let i = 0; i < 80; i++) step(0.05);
+    for (let i = packets.length - 1; i >= 0; i--) if (packets[i]!.dropped) packets.splice(i, 1);
+    counts.rx = packets.filter((p) => p.seen >= 0).length;
+    counts.fwd = counts.drop = 0;
+    dropFlash = 0;
+    draw();
+  }
+
+  const root = document.getElementById('pipeline');
+  if (root) init(root);
+</script>

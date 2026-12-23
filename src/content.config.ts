@@ -130,7 +130,8 @@ const modules = defineCollection({
     track: z.string(),
     slug: z.string(),
     title: z.string(),
-    description: z.string(),
+    /** One line on what the module covers. Left out rather than padded. */
+    description: z.string().optional(),
     order: z.number(),
     /** Roadmap stage label, e.g. "Phase 2". Free text: timing is a fact. */
     stage: z.string().optional(),

@@ -48,3 +48,22 @@ export function axiobyteManifest(): Manifest {
 }
 
 export const experienceUrl = (e: Experience) => `/axiobyte/${e.path}`;
+
+/**
+ * The poster image for an experience, if one has been captured.
+ *
+ * Posters are made by scripts/capture-axiobyte-posters.mjs and committed under
+ * public/assets/images/axiobyte/. An experience added by a newer pin has none
+ * until that script is run again, so this returns null rather than a path that
+ * might 404 — the cards draw a placeholder instead.
+ */
+export function posterFor(e: Experience): string | null {
+  const name = e.path.replace(/\/$/, '').replace(/\//g, '-');
+  const rel = `assets/images/axiobyte/${name}.webp`;
+  return existsSync(join(process.cwd(), 'public', rel)) ? `/${rel}` : null;
+}
+
+/** Every experience, flat, each carrying the title of the domain it sits in. */
+export function allExperiences(manifest: Manifest = axiobyteManifest()) {
+  return manifest.domains.flatMap((d) => d.experiences.map((e) => ({ ...e, domainTitle: d.title })));
+}

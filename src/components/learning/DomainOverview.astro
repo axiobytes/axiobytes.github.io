@@ -1,0 +1,118 @@
+---
+/**
+ * What a knowledge domain holds: its roadmaps, then the pages filed under it
+ * that belong to no roadmap.
+ *
+ * Derived, so it is right by construction. It is the whole body of the domain
+ * pages that are generated, and it is appended to the five that were written
+ * by hand for the Jekyll site — those listed whatever their author remembered
+ * to link, which for Data Plane was five buttons for fifty pages.
+ */
+import { DOMAIN_BY_SLUG } from '../../consts';
+import { getConcepts, getTracks, getTrackOutline, conceptUrl, trackUrl } from '../../lib/content';
+import Icon from '../ui/Icon.astro';
+
+interface Props {
+  domain: string;
+  /** A concept id to leave out of the page list: the page this is shown on. */
+  exclude?: string;
+  /** Heading level for the two section headings. */
+  level?: 'h2' | 'h3';
+}
+const { domain: slug, exclude, level: Tag = 'h2' } = Astro.props;
+const domain = DOMAIN_BY_SLUG[slug];
+
+const [concepts, tracks] = await Promise.all([getConcepts({ domain: slug }), getTracks(slug)]);
+const lanes = (
+  await Promise.all(tracks.map(async (track) => ({ track, pages: (await getTrackOutline(track.id)).pages })))
+).filter((l) => l.pages.length > 0);
+const onATrack = new Set(lanes.flatMap((l) => l.pages.map((c) => c.id)));
+
+// By address rather than by title, so pages from the same corner of the
+// notebook — the Java notes, the tax calculator's — stay next to each other.
+const loose = concepts
+  .filter((c) => !onATrack.has(c.id) && c.id !== exclude)
+  .sort((a, b) => conceptUrl(a).localeCompare(conceptUrl(b)));
+
+// Several pages share a title ("Sorting", "Strings"). Where they do, the
+// last two steps of the address tell them apart.
+const titled = new Map<string, number>();
+for (const c of loose) titled.set(c.data.title, (titled.get(c.data.title) ?? 0) + 1);
+const whereabouts = (c: (typeof loose)[number]) =>
+  (titled.get(c.data.title) ?? 0) > 1 ? conceptUrl(c).split('/').filter(Boolean).slice(-2).join('/') : null;
+---
+
+<div style={`--hue: var(--hue-${domain?.hue ?? 'cyan'})`}>
+  {
+    lanes.length > 0 && (
+      <section>
+        <Tag class="kicker flex items-center gap-3">
+          // Roadmaps <span class="h-px flex-1 bg-line" /> <span class="text-subtle">{lanes.length}</span>
+        </Tag>
+        <ul class="mt-4 grid gap-3 sm:grid-cols-2">
+          {lanes.map(({ track, pages }) => (
+            <li>
+              <a
+                href={trackUrl(track)}
+                data-progress-group={pages.map((c) => c.id).join(',')}
+                class="spot lane group flex h-full flex-col rounded-xl border border-line bg-surface p-5 transition-[border-color,transform] duration-300 hover:-translate-y-0.5 hover:border-(--hue)"
+              >
+                <span class="flex items-baseline gap-3">
+                  <span class="text-[16.5px] font-semibold tracking-tight text-fg">{track.data.title}</span>
+                  <span class="ml-auto shrink-0 font-mono text-[11px] text-subtle tabular-nums">
+                    <span class="lane-total">{pages.length} pages</span>
+                    <span class="lane-done text-(--hue)"><span data-progress-done>0</span>/{pages.length} done</span>
+                  </span>
+                </span>
+                <span class="mt-1.5 flex-1 text-[13.5px] leading-relaxed text-muted">{track.data.tagline}</span>
+                <span class="mt-4 block h-1 overflow-hidden rounded-full bg-line">
+                  <span data-progress-bar class="block h-full w-0 rounded-full bg-(--hue) transition-[width] duration-700 ease-out" />
+                </span>
+                <span class="mt-3.5 inline-flex items-center gap-1.5 text-[13px] font-medium text-(--hue)">
+                  Open the roadmap
+                  <Icon name="arrow-right" size={14} class="transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  {
+    loose.length > 0 && (
+      <section class:list={[lanes.length > 0 && 'mt-10']}>
+        <Tag class="kicker flex items-center gap-3">
+          // {lanes.length > 0 ? 'Pages outside a roadmap' : 'Pages'} <span class="h-px flex-1 bg-line" />
+          <span class="text-subtle">{loose.length}</span>
+        </Tag>
+        <ul class="mt-4 columns-1 gap-x-8 sm:columns-2">
+          {loose.map((c) => (
+            <li class="break-inside-avoid">
+              <a
+                href={conceptUrl(c)}
+                data-done-tick={c.id}
+                class="page flex items-baseline gap-2.5 border-b border-line py-2.5 text-[14.5px] leading-snug text-fg transition-colors hover:text-(--hue)"
+              >
+                <span class="dot mt-[0.5em] h-1.5 w-1.5 shrink-0 self-start rounded-full bg-line-strong" aria-hidden="true" />
+                <span class="min-w-0">
+                  {c.data.title}
+                  {whereabouts(c) && <span class="ml-2 font-mono text-[11px] break-all text-subtle">{whereabouts(c)}</span>}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+</div>
+
+<style>
+  .lane-done { display: none; }
+  .lane:global(.has-progress) .lane-done { display: inline; }
+  .lane:global(.has-progress) .lane-total { display: none; }
+
+  .page:global(.is-done) .dot { background: var(--hue); box-shadow: 0 0 0 3px color-mix(in oklab, var(--hue) 18%, transparent); }
+</style>

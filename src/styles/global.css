@@ -87,12 +87,41 @@
   --warn: #b45309;
   --danger: #b91c1c;
 
+  /* A third elevation, for things that sit on a surface: popovers, the stage
+     detail in the hero, the active tab of a control. */
+  --raised: #ffffff;
+  /* The accent's partner in the two places a gradient is allowed: the hero
+     headline and the glow behind a featured panel. Never used on its own. */
+  --accent-2: #2563eb;
+  --glow: rgb(14 116 144 / 0.16);
+  --grid: rgb(13 18 27 / 0.055);
+  --shadow-card: 0 1px 2px rgb(13 18 27 / 0.06), 0 8px 24px -12px rgb(13 18 27 / 0.12);
+  --shadow-pop: 0 2px 6px rgb(13 18 27 / 0.08), 0 24px 48px -16px rgb(13 18 27 / 0.22);
+
+  /* Domain hues. One per knowledge domain (consts.DOMAINS names them), used
+     only as a quiet signal — an icon, a hairline, a tint — never as a fill
+     behind text. The light set is two steps darker so it holds 4.5:1. */
+  --hue-cyan: #0e7490;
+  --hue-blue: #2563eb;
+  --hue-violet: #7c3aed;
+  --hue-pink: #be185d;
+  --hue-green: #047857;
+  --hue-amber: #b45309;
+  --hue-orange: #c2410c;
+  --hue-purple: #9333ea;
+  --hue-red: #b91c1c;
+  --hue-teal: #0f766e;
+  --hue-lime: #4d7c0f;
+
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Menlo', monospace;
 
   --container-prose: 46rem;
   --container-wide: 78rem;
-  --radius-card: 0.625rem;
+  --radius-card: 0.75rem;
+  --header-h: 3.75rem;
+
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 .dark {
@@ -121,6 +150,25 @@
   --ok: #10b981;
   --warn: #f59e0b;
   --danger: #ef4444;
+
+  --raised: #131a26;
+  --accent-2: #60a5fa;
+  --glow: rgb(34 211 238 / 0.22);
+  --grid: rgb(148 163 184 / 0.065);
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.02) inset, 0 12px 32px -18px rgb(0 0 0 / 0.9);
+  --shadow-pop: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 32px 64px -24px rgb(0 0 0 / 0.95);
+
+  --hue-cyan: #22d3ee;
+  --hue-blue: #60a5fa;
+  --hue-violet: #a78bfa;
+  --hue-pink: #f472b6;
+  --hue-green: #34d399;
+  --hue-amber: #fbbf24;
+  --hue-orange: #fb923c;
+  --hue-purple: #c084fc;
+  --hue-red: #f87171;
+  --hue-teal: #2dd4bf;
+  --hue-lime: #a3e635;
 }
 
 @theme inline {
@@ -138,6 +186,8 @@
   --color-accent-contrast: var(--accent-contrast);
   --color-accent-tint: var(--accent-tint);
   --color-accent-border: var(--accent-border);
+  --color-raised: var(--raised);
+  --color-accent-2: var(--accent-2);
   --color-warm: var(--warm);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
@@ -147,6 +197,10 @@
   --font-mono: var(--font-mono);
 
   --radius-card: var(--radius-card);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+  --ease-out: var(--ease-out);
 }
 
 
@@ -203,11 +257,60 @@
 
 /* ==========================================================================
    Base
+   --------------------------------------------------------------------------
+   Element defaults live in Tailwind's `base` layer, not outside it. Unlayered
+   CSS outranks every layer, so when these sat at the top level, `a { color:
+   inherit }` and the heading colour silently beat `text-accent` and
+   `text-subtle` on every link and heading that used them — the interface had
+   an accent colour that almost never appeared.
    ========================================================================== */
 
-html {
-  scroll-behavior: smooth;
-  -webkit-text-size-adjust: 100%;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    scrollbar-color: var(--line-strong) transparent;
+    scroll-padding-top: calc(var(--header-h) + 1rem);
+  }
+
+  body {
+    /* `clip` rather than `hidden`: it stops the page scrolling sideways when a
+       migrated layout declares min-width:580px, without creating a scroll
+       container, which would break the sticky header. Wide blocks still get
+       their own scrollbar via .legacy-content below, so nothing is unreachable. */
+    overflow-x: clip;
+    background: var(--bg);
+    color: var(--muted);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4, h5, h6 { color: var(--fg); }
+
+  a { color: inherit; }
+
+  /* A grid column is never wider than the grid. By default a grid item cannot
+     shrink below its longest unbreakable line, so one long title in one card
+     widens the whole column past the edge of a phone — where the page clips it
+     and it cannot be scrolled to. Letting items shrink is what makes `truncate`
+     inside a card work. Grids written by a migrated page are left alone. */
+  :where(.grid:not(.legacy-content .grid)) > * { min-width: 0; }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--accent) 32%, transparent);
+    color: var(--fg);
+  }
+
+  /* Hand-written <pre> in migrated content holds ASCII diagrams and aligned
+     tables. Tailwind's preflight leaves it inheriting the body line-height,
+     which spaces those out; preformatted text wants to be tight. */
+  pre { line-height: 1.45; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -217,28 +320,6 @@ html {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-body {
-  /* `clip` rather than `hidden`: it stops the page scrolling sideways when a
-     migrated layout declares min-width:580px, without creating a scroll
-     container, which would break the sticky header. Wide blocks still get
-     their own scrollbar via .legacy-content below, so nothing is unreachable. */
-  overflow-x: clip;
-  background: var(--bg);
-  color: var(--muted);
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-}
-
-h1, h2, h3, h4, h5, h6 { color: var(--fg); }
-
-a { color: inherit; }
-
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 2px;
 }
 
 /* Heading anchors from rehype-autolink-headings — visible on hover only. */
@@ -254,6 +335,15 @@ h2:hover > .heading-anchor,
 h3:hover > .heading-anchor,
 h4:hover > .heading-anchor { opacity: 1; }
 
+/* A code block that is a drawing (marked at build time by
+   src/lib/markdown/diagram.mjs) keeps its lines whole and scrolls sideways:
+   wrapped, its boxes and arrows no longer line up. `!important` because the
+   wrapping it overrides is an inline style written by the highlighter. */
+.astro-code.is-diagram {
+  white-space: pre !important;
+  overflow-wrap: normal !important;
+}
+
 /* Shiki emits both themes in one render; swap on the theme class rather than
    re-highlighting on the client. */
 .dark .astro-code,
@@ -265,23 +355,350 @@ h4:hover > .heading-anchor { opacity: 1; }
   text-decoration: var(--shiki-dark-text-decoration) !important;
 }
 
+/* ==========================================================================
+   Migrated content
+   --------------------------------------------------------------------------
+   The colours of hand-styled pages are rewritten at build time into
+   light-dark() pairs (lib/legacy-theme.ts), and each block that paints a
+   background declares the colour-scheme its contents sit on. For that to
+   reach the typography — headings, bold, code, links — its colours have to be
+   scheme-aware too, rather than switched once for the whole page by a class.
+   So inside migrated content the typography variables are themselves
+   light-dark() pairs: an element resolves them against its own scheme, and a
+   heading inside a dark code panel is light even when the page is not.
+   ========================================================================== */
+:root { --page-scheme: light; }
+.dark { --page-scheme: dark; }
+
+@supports (color: light-dark(#000, #fff)) {
+  .legacy-content {
+    --lg-ink: light-dark(#3d4757, #b9c3d1);
+    --lg-strong: light-dark(#0d121b, #e9eef5);
+    --lg-soft: light-dark(#6a7388, #8b95a7);
+    --lg-link: light-dark(#0e7490, #38d6ee);
+    --lg-rule: light-dark(#d8dee6, #232b3b);
+  }
+  /* The token names of the Jekyll site, which migrated pages use some 2,950
+     times. Site-wide they are aliases that flip with the theme class; in here
+     they have to resolve against the block they are used in instead. */
+  .legacy-content {
+    --ink: var(--lg-strong);
+    --body: var(--lg-ink);
+    --dim: var(--lg-soft);
+    --faint: light-dark(#b9c2ce, #2a3142);
+    --panel: light-dark(#ffffff, #0d121b);
+    --panel-2: light-dark(#f6f8fa, #11182a);
+    --rule: var(--lg-rule);
+    --primary-color: var(--lg-strong);
+    --secondary-color: var(--lg-link);
+    --accent-color: var(--lg-link);
+    --text-color: var(--lg-ink);
+    --light-text: var(--lg-soft);
+    --bg-color: light-dark(#ffffff, #06080d);
+    --bg-gradient-end: light-dark(#ffffff, #06080d);
+    --card-bg: light-dark(#ffffff, #0d121b);
+    --border-color: var(--lg-rule);
+    --code-bg: light-dark(#f6f8fa, #0d121b);
+    --code-text: var(--lg-link);
+    --pre-bg: light-dark(#f6f8fa, #0d121b);
+    --post-meta-bg: light-dark(#f6f8fa, #0d121b);
+    --sidebar-bg: light-dark(#f6f8fa, #0d121b);
+    --problem-card-bg: light-dark(#ffffff, #0d121b);
+    --problem-title-color: var(--lg-strong);
+    --problem-sub-text: var(--lg-soft);
+  }
+  .legacy-content.prose {
+    --tw-prose-body: var(--lg-ink);
+    --tw-prose-headings: var(--lg-strong);
+    --tw-prose-lead: var(--lg-ink);
+    --tw-prose-links: var(--lg-link);
+    --tw-prose-bold: var(--lg-strong);
+    --tw-prose-counters: var(--lg-soft);
+    --tw-prose-bullets: var(--lg-soft);
+    --tw-prose-hr: var(--lg-rule);
+    --tw-prose-quotes: var(--lg-strong);
+    --tw-prose-quote-borders: var(--lg-rule);
+    --tw-prose-captions: var(--lg-soft);
+    --tw-prose-kbd: var(--lg-strong);
+    --tw-prose-code: var(--lg-strong);
+    --tw-prose-th-borders: var(--lg-rule);
+    --tw-prose-td-borders: var(--lg-rule);
+  }
+}
+
+/* A page that brings its own palette decides what colour its headings are;
+   the site's heading colour is for pages that do not. */
+.legacy-content[data-own-ink] :where(h1, h2, h3, h4, h5, h6) { color: inherit; }
+
 /* Migrated content contains hand-built layouts with fixed widths. Left alone
    they widen the page itself and every other element lays out to that width,
    which is what horizontal scrolling on mobile actually is. Wide children
    scroll inside their own box instead; the page never does. */
 .legacy-content { overflow-x: auto; }
+/* The pages were laid out for a slightly wider column, and some of their
+   cards clip (overflow:hidden). A word too long for its card — a URL, a JSON
+   sample, GET/POST/PUT/DELETE — wraps inside it instead of being cut off. */
+.legacy-content { overflow-wrap: break-word; }
+/* A table wider than its column scrolls in its own box. The first two are the
+   wrappers the pages already put around tables (several pages clip them with
+   overflow:hidden on the card and lose the last columns on a phone); the third
+   is added by LegacyContent's script around any other table that does not fit. */
+.legacy-content :where(.cp-body, .table-responsive, .lg-scroll) { overflow-x: auto; }
+.legacy-content .lg-scroll { max-width: 100%; }
 .legacy-content img,
 .legacy-content table,
 .legacy-content pre { max-width: 100%; }
+/* The notebook's code boxes and text diagrams are <div>s holding one line of
+   code per line of source. Most pages say so in their own stylesheet; this is
+   for the ones that leave it out, where the code ran together into a
+   paragraph. A page's own rule always wins over it. */
+.legacy-content :where(div.cb):not(:has(pre)) { white-space: pre-wrap; font-family: var(--font-mono); }
+.legacy-content :where(div.diagram-box):not(:has(pre)) { white-space: pre; font-family: var(--font-mono); overflow-x: auto; }
 
-/* Hand-written <pre> in migrated content holds ASCII diagrams and aligned
-   tables. Tailwind's preflight leaves it inheriting the body line-height,
-   which spaces those out; preformatted text wants to be tight. */
-pre { line-height: 1.45; }
+/* A hand-written <pre> is a dark panel in both themes (only highlighted code
+   follows the theme), so colours inside it are resolved for a dark surface. */
+.legacy-content.prose :where(pre:not(.astro-code)) { color-scheme: dark; }
 
 /* KaTeX: keep long displayed equations scrollable instead of overflowing. */
 .katex-display {
   overflow-x: auto;
   overflow-y: hidden;
   padding: 0.25rem 0;
+}
+
+/* ==========================================================================
+   Page transitions
+   --------------------------------------------------------------------------
+   The browser's own cross-document view transition, not a client-side router.
+   Every navigation is still a full page load, which matters here: 112 of the
+   migrated pages carry inline scripts that expect one, and a router that swaps
+   the body would silently stop them running. Browsers without the feature just
+   navigate, exactly as before.
+   ========================================================================== */
+@view-transition { navigation: auto; }
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 160ms;
+  animation-timing-function: var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+}
+
+/* ==========================================================================
+   Motion
+   --------------------------------------------------------------------------
+   One reveal, used sparingly: a section eases up as it enters the viewport.
+
+   The hidden state only exists under `html.js`, a class the head script adds,
+   so with scripting off — or if the script throws — nothing is ever hidden.
+   The same script reveals everything after a short timeout as a second net.
+   ========================================================================== */
+html.js [data-reveal] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 620ms var(--ease-out),
+    transform 620ms var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 55ms);
+}
+html.js [data-reveal].is-in {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.js [data-reveal] { opacity: 1; transform: none; transition: none; }
+}
+@media print {
+  html.js [data-reveal] { opacity: 1 !important; transform: none !important; }
+}
+
+@keyframes pulse-dot {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 55%, transparent); }
+  60% { box-shadow: 0 0 0 6px transparent; }
+}
+
+/* ==========================================================================
+   Signal — the shared visual vocabulary
+   --------------------------------------------------------------------------
+   The handful of effects that need more than utilities. Everything else in the
+   interface is Tailwind classes on the tokens above.
+   ========================================================================== */
+
+@layer components {
+  /* `// SECTION` — the mono label above a heading. */
+  .kicker {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  /* The engineering-paper grid behind a hero, faded out towards its edges. */
+  .bg-grid {
+    background-image:
+      linear-gradient(to right, var(--grid) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(ellipse 90% 80% at 50% 20%, #000 35%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 20%, #000 35%, transparent 100%);
+  }
+
+  /* A soft pool of accent light. Positioned by the element that uses it. */
+  .glow {
+    background: radial-gradient(closest-side, var(--glow), transparent);
+    filter: blur(8px);
+    pointer-events: none;
+  }
+
+  /* Cursor spotlight: a card lights up under the pointer, in its own hue. The
+     position comes from two custom properties the layout script keeps current. */
+  .spot {
+    position: relative;
+    isolation: isolate;
+  }
+  .spot::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(
+      380px circle at var(--mx, 50%) var(--my, 0%),
+      color-mix(in oklab, var(--hue, var(--accent)) 13%, transparent),
+      transparent 68%
+    );
+    opacity: 0;
+    transition: opacity 260ms ease;
+  }
+  .spot:hover::before,
+  .spot:focus-within::before { opacity: 1; }
+
+  /* Buttons. Two weights only: the one thing to do, and everything else. */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 0.5rem;
+    border: 1px solid transparent;
+    padding: 0.625rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 550;
+    line-height: 1.25rem;
+    white-space: nowrap;
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      transform 160ms var(--ease-out),
+      box-shadow 160ms ease;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--accent-contrast);
+    box-shadow: 0 0 0 0 var(--glow);
+  }
+  .btn-primary:hover {
+    background: var(--accent-hover);
+    box-shadow: 0 8px 28px -8px var(--glow);
+  }
+  .btn-ghost {
+    border-color: var(--line-strong);
+    color: var(--fg);
+    background: color-mix(in oklab, var(--surface) 60%, transparent);
+  }
+  .btn-ghost:hover {
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+
+  /* Project write-ups. Their Markdown lays features out as cards and the stack
+     as key/value tiles using these class names, which are part of the content
+     — so the styling lives here, under the names the content already uses. */
+  .c-feat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 0.75rem;
+    margin: 1.5rem 0;
+  }
+  .c-feat-card {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    padding: 1.1rem 1.15rem 1.15rem 1.4rem;
+    transition:
+      border-color 200ms ease,
+      transform 200ms var(--ease-out);
+  }
+  .c-feat-card::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 3px;
+    background: linear-gradient(var(--accent), var(--accent-2));
+  }
+  .c-feat-card:hover {
+    border-color: var(--line-strong);
+    transform: translateY(-2px);
+  }
+  .c-feat-title {
+    color: var(--fg);
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .c-feat-desc {
+    margin-top: 0.4rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+  .c-stack-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: 0.5rem;
+    margin: 1.25rem 0;
+  }
+  .c-stack-grid > div {
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    background: var(--surface);
+    padding: 0.8rem 0.95rem;
+  }
+  .c-stack-key {
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .c-stack-val {
+    margin-top: 0.35rem;
+    color: var(--fg);
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+
+  /* A rail bleeds to the edges of the screen, but its first card lines up with
+     the page container — so it reads as part of the column until it scrolls. */
+  .rail {
+    --rail-pad: max(1.25rem, calc((100vw - var(--container-wide)) / 2 + 2rem));
+    padding-inline: var(--rail-pad);
+    scroll-padding-inline: var(--rail-pad);
+  }
+  @media (min-width: 40rem) {
+    .rail { --rail-pad: max(2rem, calc((100vw - var(--container-wide)) / 2 + 2rem)); }
+  }
+
+  /* Horizontal rails scroll without showing a bar; the arrows are the affordance. */
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
 }

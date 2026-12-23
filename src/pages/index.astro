@@ -5,16 +5,22 @@
  * Every section is derived. The Jekyll homepage hand-listed ten topic cards
  * from three parallel comma-split Liquid strings, and the learning hub carried
  * a second copy of the same grid; adding a domain meant editing both. Nothing
- * on this page is written down twice.
+ * on this page is written down twice: the copy is in consts.ts, and every
+ * number, card and list is read from the content collections at build time.
  */
 import BaseLayout from '../layouts/BaseLayout.astro';
-import Card from '../components/ui/Card.astro';
-import Badge from '../components/ui/Badge.astro';
-import StatusChip from '../components/ui/StatusChip.astro';
+import Icon from '../components/ui/Icon.astro';
+import SectionHead from '../components/ui/SectionHead.astro';
+import PipelineDemo from '../components/home/PipelineDemo.astro';
+import ModelShowcase from '../components/home/ModelShowcase.astro';
+import TrackRail from '../components/home/TrackRail.astro';
+import DomainGrid from '../components/learning/DomainGrid.astro';
+import SolvedMeter from '../components/problems/SolvedMeter.astro';
 import { getCollection } from 'astro:content';
-import { SITE, PROFILE, SOCIALS, DOMAIN_GROUPS } from '../consts';
-import { getConcepts, getTracks, conceptUrl, trackUrl, isPublished } from '../lib/content';
+import { SITE, PROFILE, SOCIALS, DOMAINS } from '../consts';
+import { getConcepts, getTracks, isPublished } from '../lib/content';
 import { getProblems, statsFor } from '../lib/problems';
+import { axiobyteManifest, allExperiences } from '../lib/axiobyte';
 
 const [concepts, tracks, problems, posts, projects] = await Promise.all([
   getConcepts(),
@@ -24,142 +30,219 @@ const [concepts, tracks, problems, posts, projects] = await Promise.all([
   getCollection('projects', isPublished),
 ]);
 const stats = statsFor(problems);
+const models = allExperiences(axiobyteManifest());
+const populatedDomains = DOMAINS.filter((d) => concepts.some((c) => c.data.domain === d.slug));
 
-const learning = concepts.filter((c) => c.data.status === 'learning').slice(0, 4);
 const recentPosts = [...posts].sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf()).slice(0, 4);
-const featured = [...projects].sort((a, b) => a.data.order - b.data.order || b.data.year - a.data.year).slice(0, 4);
-const countFor = (d: string) => concepts.filter((c) => c.data.domain === d).length;
+const featured = [...projects].sort((a, b) => a.data.order - b.data.order || b.data.year - a.data.year);
 const postUrl = (p: (typeof posts)[number]) => p.data.url ?? `/blog/${p.id}/`;
 const projectUrl = (p: (typeof projects)[number]) => p.data.url ?? `/projects/${p.id}/`;
+const fmtDate = (d: Date) =>
+  d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/** The headline, split around the one word that takes the accent. */
+const [headBefore, headAfter] = PROFILE.headline.split(PROFILE.headlineAccent);
+
+const figures = [
+  { n: concepts.length, label: 'pages of notes', href: '/learning/' },
+  { n: tracks.length, label: 'roadmaps', href: '/roadmap/' },
+  { n: stats.total, label: 'DSA problems', href: '/problems/' },
+  { n: models.length, label: '3D models', href: '/axiobyte/' },
+  { n: projects.length, label: 'projects', href: '/projects/' },
+];
+
 ---
 
 <BaseLayout title={SITE.title} description={SITE.description}>
-  <section class="mx-auto max-w-(--container-wide) px-5 pt-16 sm:px-8 sm:pt-20">
-    <p class="font-mono text-[12px] tracking-wide text-subtle uppercase">
-      // {PROFILE.role.toUpperCase()} · {PROFILE.company.toUpperCase()} · {PROFILE.location.toUpperCase()}
-    </p>
-    <h1 class="mt-4 max-w-3xl text-4xl font-semibold tracking-tight text-fg sm:text-5xl">
-      {PROFILE.name}
-    </h1>
-    <p class="mt-5 max-w-(--container-prose) text-lg leading-relaxed text-muted">{SITE.description}</p>
+  {/* ── hero ─────────────────────────────────────────────────────────────── */}
+  <section class="relative isolate overflow-hidden">
+    <div class="bg-grid absolute inset-0 -z-10"></div>
+    <div class="glow absolute -top-48 left-1/2 -z-10 h-[560px] w-[900px] -translate-x-1/2"></div>
 
-    <div class="mt-6 flex flex-wrap gap-4 text-[14px]">
-      <a href="/learning/" class="text-accent hover:underline">Browse the notebook →</a>
-      <a href="/projects/" class="text-accent hover:underline">Projects →</a>
-      {SOCIALS.map((s) => (
-        <a href={s.href} target="_blank" rel="noopener noreferrer" class="text-subtle hover:text-accent">
-          {s.label} ↗
-        </a>
-      ))}
+    <div class="mx-auto grid max-w-(--container-wide) items-center gap-x-14 gap-y-12 px-5 pt-14 pb-16 sm:px-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:pt-24 lg:pb-24">
+      <div>
+        <p class="kicker" data-reveal>// {PROFILE.eyebrow}</p>
+        <h1
+          class="mt-5 text-[2.55rem] leading-[1.04] font-semibold tracking-[-0.03em] text-balance text-fg sm:text-6xl lg:text-[4.1rem]"
+          data-reveal
+          style="--i:1"
+        >
+          {headBefore}<span class="hero-accent">{PROFILE.headlineAccent}</span>{headAfter}
+        </h1>
+        <p class="mt-6 max-w-xl text-[17px] leading-relaxed text-muted" data-reveal style="--i:2">{PROFILE.lede}</p>
+
+        <div class="mt-8 flex flex-wrap items-center gap-3" data-reveal style="--i:3">
+          <a href="/learning/" class="btn btn-primary">
+            Browse the notebook <Icon name="arrow-right" size={15} />
+          </a>
+          <a href="/axiobyte/" class="btn btn-ghost">
+            <Icon name="cube" size={15} /> Explore 3D models
+          </a>
+          <span class="ml-1 flex gap-1">
+            {
+              SOCIALS.map((s) => (
+                <a
+                  href={s.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="flex h-10 w-10 items-center justify-center rounded-lg text-subtle transition-colors hover:bg-surface hover:text-fg"
+                  aria-label={s.label}
+                >
+                  <Icon name={s.icon} size={18} />
+                </a>
+              ))
+            }
+          </span>
+        </div>
+
+        <p class="mt-9 font-mono text-[12.5px] text-subtle" data-reveal style="--i:4">
+          <span class="text-accent">~/whoami</span>
+          <span class="mx-2 text-line-strong">│</span>
+          {PROFILE.role.toLowerCase()} @ {PROFILE.company.toLowerCase()}
+          <span class="mx-2 text-line-strong">│</span>
+          dpdk · vpp · hyperscan
+        </p>
+      </div>
+
+      <div data-reveal style="--i:2">
+        <PipelineDemo />
+      </div>
     </div>
+  </section>
 
-    <div class="mt-10 flex flex-wrap gap-x-10 gap-y-3 border-y border-line py-5">
-      <div><div class="text-2xl font-semibold text-fg">{concepts.length}</div><div class="text-[12px] text-subtle">Pages</div></div>
-      <div><div class="text-2xl font-semibold text-fg">{tracks.length}</div><div class="text-[12px] text-subtle">Tracks</div></div>
-      <div><div class="text-2xl font-semibold text-fg">{stats.total}</div><div class="text-[12px] text-subtle">Problems</div></div>
-      <div><div class="text-2xl font-semibold text-ok">{stats.solved}</div><div class="text-[12px] text-subtle">Solved</div></div>
-      <div><div class="text-2xl font-semibold text-fg">{projects.length}</div><div class="text-[12px] text-subtle">Projects</div></div>
-      <div><div class="text-2xl font-semibold text-fg">{posts.length}</div><div class="text-[12px] text-subtle">Posts</div></div>
-    </div>
+  {/* ── the notebook in numbers ──────────────────────────────────────────── */}
+  <section class="border-y border-line bg-surface/50">
+    <ul class="mx-auto grid max-w-(--container-wide) grid-cols-2 px-5 sm:grid-cols-3 sm:px-8 lg:grid-cols-5">
+      {
+        figures.map((f) => (
+          <li class="border-line py-6 not-last:border-b sm:not-last:border-b-0 lg:not-first:border-l lg:not-first:pl-8">
+            <a href={f.href} class="group block">
+              <span class="block font-mono text-[2rem] leading-none font-medium tracking-tight text-fg tabular-nums transition-colors group-hover:text-accent" data-count={f.n}>
+                {f.n}
+              </span>
+              <span class="mt-2 block text-[13px] text-subtle">{f.label}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
 
-    <div class="mt-10 rounded-card border border-accent-border bg-accent-tint p-5">
-      <p class="font-mono text-[12px] tracking-wide text-subtle uppercase">Currently learning</p>
-      <p class="mt-2 max-w-(--container-prose) text-[15px] leading-relaxed text-fg">
+  {/* ── now, and practice ────────────────────────────────────────────────── */}
+  <section class="mx-auto mt-20 grid max-w-(--container-wide) gap-4 px-5 sm:px-8 lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)]">
+    <div class="spot flex flex-col rounded-xl border border-line bg-surface p-6 sm:p-7" data-reveal>
+      <p class="kicker flex items-center gap-2">
+        <span class="h-1.5 w-1.5 rounded-full bg-accent" style="animation: pulse-dot 2.4s ease-out infinite"></span>
+        Currently learning
+      </p>
+      <p class="mt-4 max-w-2xl text-[19px] leading-snug font-medium tracking-tight text-fg sm:text-[21px]">
         {PROFILE.currentFocus}
       </p>
-      {
-        learning.length > 0 && (
-          <ul class="mt-3 flex flex-wrap gap-2">
-            {learning.map((c) => (
-              <li>
-                <a href={conceptUrl(c)} class="inline-flex items-center gap-2 rounded-full border border-accent-border px-3 py-1 text-[13px] text-fg hover:text-accent">
-                  <StatusChip status={c.data.status} showLabel={false} />
-                  {c.data.title}
-                </a>
-              </li>
-            ))}
-          </ul>
-        )
-      }
+
+      <ol class="mt-7 grid gap-x-2 gap-y-3 sm:grid-cols-5" aria-label="The path">
+        {
+          PROFILE.focusPath.map((step, i) => (
+            <li class="focus-step relative flex items-center gap-3 sm:block">
+              <span class="flex items-center">
+                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-accent-border bg-bg font-mono text-[10.5px] text-accent">
+                  {i + 1}
+                </span>
+                {i < PROFILE.focusPath.length - 1 && (
+                  <span class="focus-wire ml-2 hidden h-px flex-1 sm:block" style={`--i:${i}`} />
+                )}
+              </span>
+              <span class="block text-[13.5px] text-muted sm:mt-2.5">{step}</span>
+            </li>
+          ))
+        }
+      </ol>
+
+      <div class="mt-auto flex flex-wrap gap-x-5 gap-y-2 pt-8 text-[13.5px]">
+        {
+          populatedDomains
+            .filter((d) => d.slug === 'ai-ml' || d.slug === 'compilers')
+            .map((d) => (
+              <a href={`/learning/${d.slug}/`} class="group inline-flex items-center gap-1.5 font-medium text-accent">
+                {d.label} notes
+                <Icon name="arrow-right" size={14} class="transition-transform group-hover:translate-x-0.5" />
+              </a>
+            ))
+        }
+      </div>
     </div>
 
-    <h2 class="mt-14 font-mono text-[12px] tracking-wide text-subtle uppercase">Knowledge domains</h2>
-    <div class="mt-3 grid gap-6 sm:grid-cols-3">
-      {
-        DOMAIN_GROUPS.map(({ group, domains }) => {
-          const populated = domains.filter((d) => countFor(d.slug) > 0);
-          return (
-            populated.length > 0 && (
-              <div>
-                <p class="mb-2 text-[13px] text-subtle">{group}</p>
-                <ul class="space-y-1">
-                  {populated.map((d) => (
-                    <li>
-                      <a href={`/learning/${d.slug}/`} class="flex items-baseline gap-2 text-[14.5px] text-muted hover:text-accent">
-                        {d.label}
-                        <span class="ml-auto font-mono text-[11px] text-subtle">{countFor(d.slug)}</span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )
-          );
-        })
-      }
-    </div>
+    <a href="/problems/" class="spot group flex flex-col rounded-xl border border-line bg-surface p-6 transition-colors hover:border-line-strong sm:p-7" data-reveal style="--i:1">
+      <p class="kicker">// Practice</p>
+      <div class="mt-5">
+        <SolvedMeter problems={problems} />
+      </div>
 
-    <div class="mt-14 flex items-baseline gap-3">
-      <h2 class="font-mono text-[12px] tracking-wide text-subtle uppercase">Roadmaps</h2>
-      <a href="/roadmap/" class="text-[13px] text-accent hover:underline">All {tracks.length} →</a>
+      <p class="mt-auto flex items-center gap-1.5 pt-6 text-[13.5px] font-medium text-accent">
+        Open the problems hub
+        <Icon name="arrow-right" size={14} class="transition-transform group-hover:translate-x-0.5" />
+      </p>
+    </a>
+  </section>
+
+  <ModelShowcase />
+
+  {/* ── the notebook ─────────────────────────────────────────────────────── */}
+  <section class="mx-auto mt-28 max-w-(--container-wide) px-5 sm:px-8">
+    <SectionHead kicker="Notebook" title="Topics I'm learning." href="/learning/" linkLabel="The whole notebook">
+      {concepts.length} pages across {populatedDomains.length} domains — written while learning, kept because
+      they turned out to be the notes I go back to.
+    </SectionHead>
+    <div class="mt-8">
+      <DomainGrid />
     </div>
-    <ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+  </section>
+
+  <TrackRail />
+
+  {/* ── projects ─────────────────────────────────────────────────────────── */}
+  <section class="mx-auto mt-28 max-w-(--container-wide) px-5 sm:px-8">
+    <SectionHead kicker="Shipped" title="Selected projects." href="/projects/" linkLabel={`All ${projects.length} projects`} />
+    <ul class="mt-8 grid gap-4 md:grid-cols-2">
       {
-        tracks.slice(0, 6).map((t) => (
-          <li>
-            <Card href={trackUrl(t)} class="h-full">
-              <p class="text-[15px] font-medium text-fg">{t.data.title}</p>
-              <p class="mt-1 text-[13.5px] leading-relaxed text-subtle">{t.data.tagline}</p>
-            </Card>
+        featured.slice(0, 4).map((p, i) => (
+          <li data-reveal style={`--i:${i % 2}`}>
+            <a href={projectUrl(p)} class="spot group flex h-full flex-col rounded-xl border border-line bg-surface p-6 transition-[border-color,transform] duration-300 hover:-translate-y-0.5 hover:border-accent-border">
+              <span class="flex items-baseline gap-3 font-mono text-[12px]">
+                <span class="text-accent">{String(i + 1).padStart(2, '0')}</span>
+                <span class="text-subtle">~/{p.id}</span>
+                <span class="ml-auto text-subtle">{p.data.year}</span>
+              </span>
+              <span class="mt-4 text-[19px] font-semibold tracking-tight text-fg">{p.data.title}</span>
+              <span class="mt-2 flex-1 text-[14px] leading-relaxed text-muted">{p.data.description}</span>
+              <span class="mt-5 flex flex-wrap items-center gap-1.5">
+                {p.data.tech.slice(0, 5).map((t) => (
+                  <span class="rounded border border-line px-1.5 py-0.5 font-mono text-[10.5px] text-subtle">{t}</span>
+                ))}
+                <Icon name="arrow-up-right" size={16} class="ml-auto text-subtle transition-[color,transform] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent" />
+              </span>
+            </a>
           </li>
         ))
       }
     </ul>
+  </section>
 
-    <div class="mt-14 flex items-baseline gap-3">
-      <h2 class="font-mono text-[12px] tracking-wide text-subtle uppercase">Projects</h2>
-      <a href="/projects/" class="text-[13px] text-accent hover:underline">All {projects.length} →</a>
-    </div>
-    <ul class="mt-3 grid gap-3 sm:grid-cols-2">
-      {
-        featured.map((p) => (
-          <li>
-            <Card href={projectUrl(p)} class="h-full">
-              <div class="flex items-baseline gap-2">
-                <span class="text-[15px] font-medium text-fg">{p.data.title}</span>
-                <span class="ml-auto font-mono text-[11px] text-subtle">{p.data.year}</span>
-              </div>
-              <p class="mt-1 text-[13.5px] leading-relaxed text-subtle">{p.data.description}</p>
-              {p.data.tech.length > 0 && (
-                <div class="mt-2 flex flex-wrap gap-1.5">{p.data.tech.slice(0, 4).map((t) => <Badge>{t}</Badge>)}</div>
-              )}
-            </Card>
-          </li>
-        ))
-      }
-    </ul>
-
-    <div class="mt-14 flex items-baseline gap-3">
-      <h2 class="font-mono text-[12px] tracking-wide text-subtle uppercase">Writing</h2>
-      <a href="/blogs/" class="text-[13px] text-accent hover:underline">Archive →</a>
-    </div>
-    <ul class="mt-3 divide-y divide-line border-y border-line">
+  {/* ── writing ──────────────────────────────────────────────────────────── */}
+  <section class="mx-auto mt-28 max-w-(--container-wide) px-5 sm:px-8">
+    <SectionHead kicker="Latest" title="From the journal." href="/blogs/" linkLabel="Archive" />
+    <ul class="mt-6 border-t border-line">
       {
         recentPosts.map((p) => (
-          <li>
-            <a href={postUrl(p)} class="group flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3.5">
-              <span class="font-mono text-[12px] text-subtle">{p.data.date.toISOString().slice(0, 10)}</span>
-              <span class="text-[15px] text-fg group-hover:text-accent">{p.data.title}</span>
+          <li data-reveal>
+            <a href={postUrl(p)} class="group grid gap-x-8 gap-y-1.5 border-b border-line py-5 transition-colors sm:grid-cols-[7.5rem_1fr_auto] sm:items-baseline">
+              <time datetime={p.data.date.toISOString().slice(0, 10)} class="font-mono text-[12px] text-subtle">
+                {fmtDate(p.data.date)}
+              </time>
+              <span>
+                <span class="block text-[16.5px] font-medium tracking-tight text-fg transition-colors group-hover:text-accent">{p.data.title}</span>
+                <span class="mt-1 line-clamp-2 block max-w-2xl text-[13.5px] leading-relaxed text-muted">{p.data.description}</span>
+              </span>
+              <Icon name="arrow-right" size={16} class="hidden text-subtle transition-[color,transform] group-hover:translate-x-1 group-hover:text-accent sm:block" />
             </a>
           </li>
         ))
@@ -167,3 +250,32 @@ const projectUrl = (p: (typeof projects)[number]) => p.data.url ?? `/projects/${
     </ul>
   </section>
 </BaseLayout>
+
+<style>
+  /* The accented word: the accent colour, with a soft light behind it. */
+  .hero-accent {
+    color: var(--accent);
+    text-shadow: 0 0 42px var(--glow);
+  }
+
+  /* The wire between two steps of the focus path, with a pulse running along
+     it — each segment a beat after the one before, so it reads left to right. */
+  .focus-wire {
+    background: linear-gradient(90deg, var(--accent-border), var(--line-strong));
+    position: relative;
+    overflow: hidden;
+  }
+  .focus-wire::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    transform: translateX(-100%);
+    animation: wire 4.2s linear infinite;
+    animation-delay: calc(var(--i) * 0.7s);
+  }
+  @keyframes wire {
+    0%, 55% { transform: translateX(-100%); }
+    85%, 100% { transform: translateX(100%); }
+  }
+</style>

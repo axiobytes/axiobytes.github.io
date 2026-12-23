@@ -302,7 +302,7 @@ Thumbs.db
 <p>Your README is the first thing a recruiter, collaborator, or future-you sees. Every project from this roadmap needs one.</p>
     
 
-```bash
+````markdown
 # README.md template for AI/ML projects
 
 # Project Title
@@ -312,7 +312,7 @@ One compelling sentence describing what it does and why it matters.
 What real problem does this solve? One paragraph.
 
 ## Demo
-`![screenshot or gif](assets/demo.gif)`
+![screenshot or gif](assets/demo.gif)
 Live demo: https://your-deployed-app.com
 
 ## Tech Stack
@@ -341,7 +341,7 @@ project/
 ├── data/            # sample data only
 └── tests/           # test suite
 ```
-```
+````
 
 
   </div>

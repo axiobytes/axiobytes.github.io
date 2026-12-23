@@ -8,8 +8,10 @@
  * shared one meta description), and the OG image now exists.
  */
 import '../styles/global.css';
-import { SITE, NAV } from '../consts';
-import CommandPalette from '../components/ui/CommandPalette.astro';
+import interUrl from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
+import { SITE } from '../consts';
+import Header from '../components/site/Header.astro';
+import Footer from '../components/site/Footer.astro';
 
 interface Props {
   title: string;
@@ -25,6 +27,8 @@ interface Props {
   searchType?: string;
   searchDomain?: string;
   searchStatus?: string;
+  /** Reading-progress hairline under the header, for long-form pages. */
+  progress?: boolean;
 }
 
 const {
@@ -38,12 +42,12 @@ const {
   searchType,
   searchDomain,
   searchStatus,
+  progress = false,
 } = Astro.props;
 
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const ogImage = new URL(SITE.ogImage, Astro.site).href;
 const fullTitle = title === SITE.title ? SITE.title : `${title} | ${SITE.title}`;
-const currentPath = Astro.url.pathname;
 ---
 
 <!doctype html>
@@ -74,6 +78,11 @@ const currentPath = Astro.url.pathname;
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
 
+    <meta name="theme-color" content="#06080d" />
+    {/* The body face is on screen in the first paint of every page, so it is
+        fetched alongside the stylesheet rather than discovered from it. */}
+    <link rel="preload" href={interUrl} as="font" type="font/woff2" crossorigin />
+
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="alternate" type="application/rss+xml" title={`${SITE.title} — Blog`} href="/rss.xml" />
@@ -90,8 +99,13 @@ const currentPath = Astro.url.pathname;
         } catch {
           /* private mode — keep the dark default already on <html> */
         }
+        // Scripting is on: the entrance animations in global.css may now hide
+        // things, because the script at the end of the page will show them again.
+        document.documentElement.classList.add('js');
       })();
     </script>
+
+    <slot name="head" />
   </head>
 
   <body class="min-h-screen bg-bg font-sans antialiased">
@@ -102,78 +116,7 @@ const currentPath = Astro.url.pathname;
       Skip to content
     </a>
 
-    <header class="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur">
-      <div class="mx-auto flex h-14 max-w-(--container-wide) items-center gap-6 px-5 sm:px-8">
-        <a href="/" class="flex items-center gap-2.5 font-semibold text-fg" aria-label={`${SITE.title} home`}>
-          <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-            <rect x="1" y="1" width="20" height="20" stroke="var(--accent)" stroke-opacity="0.4" fill="none" />
-            <rect x="5" y="5" width="12" height="12" stroke="var(--accent)" fill="none" />
-            <circle cx="11" cy="11" r="2" fill="var(--accent)" />
-          </svg>
-          <span>{SITE.title}</span>
-        </a>
-
-        <nav id="site-nav" class="hidden gap-5 text-[13.5px] md:flex" aria-label="Main">
-          {
-            NAV.map((item) => {
-              const active = currentPath === item.href || currentPath.startsWith(item.href);
-              return (
-                <a
-                  href={item.href}
-                  class:list={[
-                    'transition-colors hover:text-fg',
-                    active ? 'font-semibold text-accent' : 'text-muted',
-                  ]}
-                  aria-current={active ? 'page' : undefined}
-                >
-                  {item.label}
-                </a>
-              );
-            })
-          }
-        </nav>
-
-        <div class="ml-auto flex items-center gap-2">
-          <CommandPalette />
-          <button
-            type="button"
-            id="nav-toggle"
-            class="rounded border border-line px-2 py-1 text-[12px] text-muted transition-colors hover:border-line-strong hover:text-fg md:hidden"
-            aria-label="Toggle navigation"
-            aria-expanded="false"
-            aria-controls="site-nav"
-          >
-            ☰
-          </button>
-          <button
-            type="button"
-            id="theme-toggle"
-            class="rounded border border-line px-2 py-1 text-[12px] text-muted transition-colors hover:border-line-strong hover:text-fg"
-            aria-label="Toggle colour theme"
-          >
-            <span class="hidden dark:inline">☀</span>
-            <span class="inline dark:hidden">☾</span>
-          </button>
-        </div>
-      </div>
-    </header>
-
-    {/* Mobile navigation. The Jekyll header lost its toggle at some point and
-        left nav.js querying a .nav-toggle that no longer existed, so small
-        screens had no navigation at all. */}
-    <nav id="mobile-nav" class="hidden border-b border-line bg-bg md:hidden" aria-label="Main (mobile)">
-      <ul class="mx-auto max-w-(--container-wide) px-5 py-2">
-        {
-          NAV.map((item) => (
-            <li>
-              <a href={item.href} class="block py-2 text-[15px] text-muted transition-colors hover:text-accent">
-                {item.label}
-              </a>
-            </li>
-          ))
-        }
-      </ul>
-    </nav>
+    <Header progress={progress} />
 
     <main
       id="main"
@@ -194,30 +137,85 @@ const currentPath = Astro.url.pathname;
       <slot />
     </main>
 
-    <footer class="mt-24 border-t border-line">
-      <div
-        class="mx-auto flex max-w-(--container-wide) flex-col gap-2 px-5 py-8 text-[13px] text-subtle sm:flex-row sm:items-center sm:justify-between sm:px-8"
-      >
-        <p>© {new Date().getFullYear()} {SITE.author}</p>
-        <p>Built with Astro · Hosted on GitHub Pages</p>
-      </div>
-    </footer>
+    <Footer />
 
     <script is:inline>
-      document.getElementById('nav-toggle')?.addEventListener('click', (e) => {
-        const nav = document.getElementById('mobile-nav');
-        const open = nav?.classList.toggle('hidden') === false;
-        e.currentTarget.setAttribute('aria-expanded', String(open));
-      });
+      (() => {
+        const root = document.documentElement;
 
-      document.getElementById('theme-toggle')?.addEventListener('click', () => {
-        const dark = document.documentElement.classList.toggle('dark');
-        try {
-          localStorage.setItem('theme', dark ? 'dark' : 'light');
-        } catch {
-          /* not persisted — the toggle still works for this page view */
+        /* Entrance animations. Anything already in view is shown on the first
+           frame; the rest as it scrolls in. The timeout is the net under the
+           observer: whatever happens, nothing stays hidden. */
+        const pending = [...document.querySelectorAll('[data-reveal]')];
+        const show = (el) => el.classList.add('is-in');
+        if (!('IntersectionObserver' in window) || !pending.length) {
+          pending.forEach(show);
+        } else {
+          const io = new IntersectionObserver(
+            (entries) => {
+              for (const e of entries) {
+                if (!e.isIntersecting) continue;
+                show(e.target);
+                io.unobserve(e.target);
+              }
+            },
+            { rootMargin: '0px 0px -6% 0px', threshold: 0.05 },
+          );
+          pending.forEach((el) => io.observe(el));
+          setTimeout(() => pending.forEach(show), 4000);
         }
-      });
+
+        /* Cursor spotlight on `.spot` cards — one listener for the page, and
+           only where there is a real pointer to follow. */
+        if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+          document.addEventListener(
+            'pointermove',
+            (e) => {
+              const card = e.target.closest?.('.spot');
+              if (!card) return;
+              const r = card.getBoundingClientRect();
+              card.style.setProperty('--mx', e.clientX - r.left + 'px');
+              card.style.setProperty('--my', e.clientY - r.top + 'px');
+            },
+            { passive: true },
+          );
+        }
+
+        /* Count-up for [data-count] figures, once, when they scroll in. The
+           real number is already in the markup, so this is pure garnish: no
+           script, or reduced motion, and the reader just sees the number. */
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const counters = reduce ? [] : [...document.querySelectorAll('[data-count]')];
+        if (counters.length && 'IntersectionObserver' in window) {
+          const run = (el) => {
+            const target = Number(el.dataset.count);
+            if (!Number.isFinite(target) || target < 2) return;
+            const suffix = el.dataset.countSuffix || '';
+            const t0 = performance.now();
+            const dur = 900 + Math.min(700, target * 2);
+            const tick = (now) => {
+              const k = Math.min(1, (now - t0) / dur);
+              const eased = 1 - Math.pow(1 - k, 3);
+              el.textContent = Math.round(target * eased).toLocaleString('en-IN') + suffix;
+              if (k < 1) requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+          };
+          const io = new IntersectionObserver(
+            (entries) => {
+              for (const e of entries) {
+                if (!e.isIntersecting) continue;
+                run(e.target);
+                io.unobserve(e.target);
+              }
+            },
+            { threshold: 0.6 },
+          );
+          counters.forEach((el) => io.observe(el));
+        }
+
+        root.dataset.ready = 'true';
+      })();
     </script>
   </body>
 </html>

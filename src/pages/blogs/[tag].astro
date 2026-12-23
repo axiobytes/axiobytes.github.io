@@ -7,7 +7,9 @@
  */
 import type { GetStaticPaths } from 'astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import Breadcrumb from '../../components/ui/Breadcrumb.astro';
+import PageHero from '../../components/ui/PageHero.astro';
+import Icon from '../../components/ui/Icon.astro';
+import PostList from '../../components/blog/PostList.astro';
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { isPublished } from '../../lib/content';
 
@@ -25,38 +27,26 @@ export const getStaticPaths: GetStaticPaths = async () => {
 };
 
 const { tag, posts } = Astro.props as Props;
-const postUrl = (p: Post) => p.data.url ?? `/blog/${p.id}/`;
+const name = tag.replace(/-/g, ' ');
 ---
 
 <BaseLayout
-  title={`${tag.replace(/-/g, ' ')} posts`}
+  title={`${name} posts`}
   description={`${posts.length} post${posts.length === 1 ? '' : 's'} tagged ${tag}.`}
   indexable={false}
 >
-  <section class="mx-auto max-w-(--container-wide) px-5 pt-10 sm:px-8">
-    <Breadcrumb items={[{ label: 'Blog', href: '/blogs/' }, { label: tag.replace(/-/g, ' ') }]} />
-    <header class="mt-6">
-      <p class="font-mono text-[12px] tracking-wide text-subtle uppercase">// TOPIC</p>
-      <h1 class="mt-2 text-3xl font-semibold tracking-tight text-fg capitalize sm:text-4xl">
-        {tag.replace(/-/g, ' ')}
-      </h1>
-      <p class="mt-2 text-[13px] text-subtle">{posts.length} post{posts.length === 1 ? '' : 's'}</p>
-    </header>
+  <PageHero
+    kicker="Journal · Topic"
+    title={name.charAt(0).toUpperCase() + name.slice(1)}
+    crumbs={[{ label: 'Blog', href: '/blogs/' }, { label: name }]}
+    figures={[{ n: posts.length, label: posts.length === 1 ? 'post' : 'posts' }]}
+  >
+    <Fragment slot="actions">
+      <a href="/blogs/" class="btn btn-ghost"><Icon name="pen" size={15} /> All posts</a>
+    </Fragment>
+  </PageHero>
 
-    <ul class="mt-8 divide-y divide-line border-y border-line">
-      {
-        posts.map((p) => (
-          <li>
-            <a href={postUrl(p)} class="group block py-4">
-              <div class="flex flex-wrap items-baseline gap-x-4">
-                <span class="font-mono text-[12px] text-subtle">{p.data.date.toISOString().slice(0, 10)}</span>
-                <span class="text-[15px] text-fg group-hover:text-accent">{p.data.title}</span>
-              </div>
-              <p class="mt-1 text-[13.5px] leading-relaxed text-subtle">{p.data.description}</p>
-            </a>
-          </li>
-        ))
-      }
-    </ul>
+  <section class="mx-auto max-w-(--container-wide) px-5 pt-8 sm:px-8">
+    <PostList posts={posts} />
   </section>
 </BaseLayout>

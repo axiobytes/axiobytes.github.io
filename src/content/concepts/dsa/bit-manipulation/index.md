@@ -522,7 +522,7 @@ COUNT set bits in range:
     n = ((n &amp; <span class="cn">0xFF00FF00</span>) &gt;&gt;  <span class="cn">8</span>) | ((n &amp; <span class="cn">0x00FF00FF</span>) &lt;&lt;  <span class="cn">8</span>); <span class="cm">// swap bytes</span>
     n = ((n &amp; <span class="cn">0xF0F0F0F0</span>) &gt;&gt;  <span class="cn">4</span>) | ((n &amp; <span class="cn">0x0F0F0F0F</span>) &lt;&lt;  <span class="cn">4</span>); <span class="cm">// swap nibbles</span>
     n = ((n &amp; <span class="cn">0xCCCCCCCC</span>) &gt;&gt;  <span class="cn">2</span>) | ((n &amp; <span class="cn">0x33333333</span>) &lt;&lt;  <span class="cn">2</span>); <span class="cm">// swap pairs</span>
-    n = ((n &amp; <span class="cn">0xAAAAAAAA</span>) &gt;&gt;  <span class="cn">1</span>) | ((n &amp; <span class="x55555555</span>) &lt;&lt;  <span class="cn">1</span>); <span class="cm">// swap bits</span>
+    n = ((n &amp; <span class="cn">0xAAAAAAAA</span>) &gt;&gt;  <span class="cn">1</span>) | ((n &amp; <span class="cn">0x55555555</span>) &lt;&lt;  <span class="cn">1</span>); <span class="cm">// swap bits</span>
 <span class="ck">return</span> n;
 }</div>
 <div class="p-teal">

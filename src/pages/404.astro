@@ -6,19 +6,42 @@
  * places people are most likely to be looking for rather than a dead end.
  */
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Icon from '../components/ui/Icon.astro';
 import { NAV } from '../consts';
 ---
 
 <BaseLayout title="Page not found" description="That page does not exist." indexable={false}>
-  <section class="mx-auto max-w-(--container-prose) px-5 py-24 sm:px-8">
-    <p class="font-mono text-[12px] tracking-wide text-subtle uppercase">// 404</p>
-    <h1 class="mt-3 text-3xl font-semibold tracking-tight text-fg">That page does not exist.</h1>
-    <p class="mt-3 text-[17px] leading-relaxed text-muted">
-      It may have moved during the site rebuild. Search with <kbd class="font-mono text-[13px]">⌘K</kbd>,
-      or start from one of these.
-    </p>
-    <ul class="mt-6 flex flex-wrap gap-3 text-[14px]">
-      {NAV.map((n) => <li><a href={n.href} class="text-accent hover:underline">{n.label} →</a></li>)}
-    </ul>
+  <section class="relative isolate overflow-hidden">
+    <div class="bg-grid absolute inset-0 -z-10"></div>
+    <div class="glow absolute -top-56 left-1/2 -z-10 h-[460px] w-[760px] -translate-x-1/2"></div>
+
+    <div class="mx-auto max-w-(--container-prose) px-5 py-24 text-center sm:px-8 sm:py-32">
+      <p class="kicker">// 404 · no route to host</p>
+      <p class="mt-6 font-mono text-[5.5rem] leading-none font-medium tracking-tighter text-fg sm:text-[7.5rem]" aria-hidden="true">
+        4<span class="text-accent">0</span>4
+      </p>
+      <h1 class="mt-6 text-2xl font-semibold tracking-tight text-fg sm:text-3xl">This packet was dropped.</h1>
+      <p class="mx-auto mt-3 max-w-md text-[16px] leading-relaxed text-muted">
+        Nothing is served at this address. It may have moved when the site was rebuilt — search
+        will find it if it still exists.
+      </p>
+
+      <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
+        <button type="button" data-cmdk-open class="btn btn-primary"><Icon name="search" size={15} /> Search the site</button>
+        <a href="/" class="btn btn-ghost">Back to the start</a>
+      </div>
+
+      <ul class="mt-12 flex flex-wrap justify-center gap-2">
+        {
+          NAV.map((n) => (
+            <li>
+              <a href={n.href} class="inline-flex items-center gap-2 rounded-full border border-line px-3.5 py-1.5 text-[13.5px] text-muted transition-colors hover:border-accent-border hover:text-accent">
+                <Icon name={n.icon} size={14} /> {n.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
   </section>
 </BaseLayout>

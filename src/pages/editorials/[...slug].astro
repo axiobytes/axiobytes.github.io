@@ -27,15 +27,17 @@ export const getStaticPaths: GetStaticPaths = async () => {
 const { editorial, problem } = Astro.props as Props;
 const { Content, headings } = await render(editorial);
 const d = editorial.data;
+const platform = problem?.data.platform === 'gfg' ? 'GeeksforGeeks' : 'LeetCode';
 ---
 <ArticleLayout
   title={d.title}
   description={d.description}
-  kicker={problem ? `LEETCODE #${problem.data.id} · ${problem.data.difficulty.toUpperCase()}` : 'EDITORIAL'}
+  kind="editorial"
+  kicker={problem ? `${platform.toUpperCase()} #${problem.data.id} · ${problem.data.difficulty.toUpperCase()}` : 'EDITORIAL'}
   date={d.date}
   headings={headings}
   crumbs={[{ label: 'Problems', href: '/problems/' }, { label: d.title }]}
-  links={problem?.data.problem_url ? [{ label: 'Problem on LeetCode', href: problem.data.problem_url }] : []}
+  links={problem?.data.problem_url ? [{ label: `Problem on ${platform}`, href: problem.data.problem_url }] : []}
 >
   <Content />
 </ArticleLayout>

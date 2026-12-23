@@ -8,16 +8,19 @@
  * manual. This reads the collection.
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import Breadcrumb from '../../components/ui/Breadcrumb.astro';
-import Card from '../../components/ui/Card.astro';
-import Badge from '../../components/ui/Badge.astro';
+import PageHero from '../../components/ui/PageHero.astro';
+import Icon from '../../components/ui/Icon.astro';
 import { getCollection } from 'astro:content';
 import { isPublished } from '../../lib/content';
+import { PROFILE } from '../../consts';
 
 const projects = (await getCollection('projects', isPublished)).sort(
   (a, b) => a.data.order - b.data.order || b.data.year - a.data.year,
 );
 const url = (p: (typeof projects)[number]) => p.data.url ?? `/projects/${p.id}/`;
+
+const stack = new Set(projects.flatMap((p) => p.data.tech));
+const years = projects.map((p) => p.data.year);
 ---
 
 <BaseLayout
@@ -25,40 +28,69 @@ const url = (p: (typeof projects)[number]) => p.data.url ?? `/projects/${p.id}/`
   description={`${projects.length} things I have built — packet analysis, workspace tooling, tax calculation and AI agents.`}
   indexable={false}
 >
-  <section class="mx-auto max-w-(--container-wide) px-5 pt-10 sm:px-8">
-    <Breadcrumb items={[{ label: 'Projects' }]} />
-    <header class="mt-6">
-      <p class="font-mono text-[12px] tracking-wide text-subtle uppercase">// SHIPPED</p>
-      <h1 class="mt-2 text-3xl font-semibold tracking-tight text-fg sm:text-4xl">Projects</h1>
-      <p class="mt-3 text-[17px] text-muted">{projects.length} things I have built and written up.</p>
-    </header>
+  <PageHero
+    kicker="Shipped"
+    title="Projects"
+    crumbs={[{ label: 'Projects' }]}
+    figures={[
+      { n: projects.length, label: 'projects' },
+      { n: stack.size, label: 'technologies used' },
+    ]}
+  >
+    Things I built to understand something properly, each with a write-up of how it works and
+    why it is shaped the way it is. {Math.min(...years)} to {Math.max(...years)}.
 
-    <ul class="mt-8 grid gap-3 lg:grid-cols-2">
+    <Fragment slot="actions">
+      <a href={`https://github.com/${PROFILE.github}`} target="_blank" rel="noopener noreferrer" class="btn btn-ghost">
+        <Icon name="github" size={15} /> All repositories <Icon name="arrow-up-right" size={14} />
+      </a>
+    </Fragment>
+  </PageHero>
+
+  <section class="mx-auto max-w-(--container-wide) px-5 pt-10 sm:px-8">
+    <ul class="grid gap-4 md:grid-cols-2">
       {
-        projects.map((p) => (
-          <li>
-            <Card class="h-full">
-              <div class="flex items-baseline gap-2">
-                <a href={url(p)} class="text-[15px] font-medium text-fg hover:text-accent">{p.data.title}</a>
-                {p.data.status !== 'completed' && <Badge>{p.data.status}</Badge>}
-                <span class="ml-auto font-mono text-[11px] text-subtle">{p.data.year}</span>
-              </div>
-              <p class="mt-1.5 text-[13.5px] leading-relaxed text-subtle">{p.data.description}</p>
+        projects.map((p, i) => (
+          <li data-reveal style={`--i:${i % 2}`}>
+            <article class="spot group relative flex h-full flex-col rounded-xl border border-line bg-surface p-6 transition-[border-color,transform] duration-300 hover:-translate-y-0.5 hover:border-accent-border sm:p-7">
+              <p class="flex items-baseline gap-3 font-mono text-[12px]">
+                <span class="text-accent">{String(i + 1).padStart(2, '0')}</span>
+                <span class="text-subtle">~/{p.id}</span>
+                {p.data.status !== 'completed' && <span class="rounded border border-line px-1.5 py-0.5 text-[10.5px] text-subtle uppercase">{p.data.status}</span>}
+                <span class="ml-auto text-subtle">{p.data.year}</span>
+              </p>
+              <h2 class="mt-4 text-[21px] font-semibold tracking-tight text-fg">
+                {/* The stretched link makes the card the target; the links in
+                    the footer sit above it and stay separately clickable. */}
+                <a href={url(p)} class="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-accent">
+                  {p.data.title}
+                </a>
+              </h2>
+              <p class="mt-2 flex-1 text-[14.5px] leading-relaxed text-muted">{p.data.description}</p>
               {p.data.tech.length > 0 && (
-                <div class="mt-2.5 flex flex-wrap gap-1.5">
-                  {p.data.tech.map((t) => <Badge>{t}</Badge>)}
-                </div>
+                <ul class="mt-5 flex flex-wrap gap-1.5">
+                  {p.data.tech.map((t) => (
+                    <li class="rounded border border-line px-1.5 py-0.5 font-mono text-[10.5px] text-subtle">{t}</li>
+                  ))}
+                </ul>
               )}
-              <div class="mt-3 flex flex-wrap gap-3 text-[13px]">
-                <a href={url(p)} class="text-accent hover:underline">Case study →</a>
+              <p class="relative z-10 mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-4 text-[13.5px]">
+                <a href={url(p)} class="inline-flex items-center gap-1.5 font-medium text-accent">
+                  Read the write-up
+                  <Icon name="arrow-right" size={14} class="transition-transform group-hover:translate-x-0.5" />
+                </a>
                 {p.data.github && (
-                  <a href={p.data.github} target="_blank" rel="noopener noreferrer" class="text-subtle hover:text-accent">GitHub ↗</a>
+                  <a href={p.data.github} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-muted transition-colors hover:text-accent">
+                    <Icon name="github" size={14} /> Source
+                  </a>
                 )}
                 {p.data.demo && (
-                  <a href={p.data.demo} target="_blank" rel="noopener noreferrer" class="text-subtle hover:text-accent">Demo ↗</a>
+                  <a href={p.data.demo} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-muted transition-colors hover:text-accent">
+                    <Icon name="play" size={13} /> Live demo
+                  </a>
                 )}
-              </div>
-            </Card>
+              </p>
+            </article>
           </li>
         ))
       }

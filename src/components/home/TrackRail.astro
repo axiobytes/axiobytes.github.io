@@ -1,0 +1,148 @@
+---
+/**
+ * The roadmaps, as a rail you can drag or arrow through.
+ *
+ * Each card is one track with what is actually in it, counted from the
+ * content. A returning reader also gets their own completion on each card and
+ * a "pick up where you left off" strip above the rail — both filled in on the
+ * client from the progress this browser has saved, and absent for everyone
+ * else, so a first-time visitor never sees a row of empty progress bars.
+ */
+import { DOMAIN_BY_SLUG } from '../../consts';
+import { getTracks, getTrackOutline, trackUrl } from '../../lib/content';
+import Icon from '../ui/Icon.astro';
+import SectionHead from '../ui/SectionHead.astro';
+import ProgressStore from '../learning/ProgressStore.astro';
+import ResumeStrip from '../learning/ResumeStrip.astro';
+
+const tracks = await getTracks();
+
+const cards = (
+  await Promise.all(
+    tracks.map(async (t) => {
+      const outline = await getTrackOutline(t.id);
+      return {
+        t,
+        pages: outline.pages.length,
+        // Only the modules that actually hold pages.
+        mods: outline.groups.filter((g) => g.module).length,
+        domain: DOMAIN_BY_SLUG[t.data.domain],
+      };
+    }),
+  )
+)
+  // The fullest tracks first: an empty-looking card is a poor first impression.
+  .sort((a, b) => b.pages - a.pages);
+---
+
+<ProgressStore />
+
+<section class="mt-28">
+  <div class="mx-auto max-w-(--container-wide) px-5 sm:px-8">
+    <SectionHead kicker="Roadmaps" title="Pick a path and follow it." href="/roadmap/" linkLabel={`All ${tracks.length} roadmaps`}>
+      Structured tracks through the notebook, each one ordered from first principles to the
+      hard parts. Mark pages complete as you go — progress stays in your browser.
+    </SectionHead>
+
+    <ResumeStrip class="mt-8" />
+  </div>
+
+  <div class="relative mt-8" data-reveal>
+    <ul
+      id="track-rail"
+      class="rail no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-4"
+      tabindex="0"
+      aria-label="Roadmaps"
+    >
+      {
+        cards.map(({ t, pages, mods, domain }) => (
+          <li class="w-[19.5rem] shrink-0 snap-start">
+            <a
+              href={trackUrl(t)}
+              class="spot group flex h-full flex-col rounded-xl border border-line bg-surface p-5 transition-[border-color,transform] duration-300 hover:-translate-y-0.5 hover:border-(--hue)"
+              style={`--hue: var(--hue-${domain?.hue ?? 'cyan'})`}
+            >
+              <span class="flex items-center gap-2.5">
+                <span class="flex h-8 w-8 items-center justify-center rounded-lg border border-(--hue)/30 bg-(--hue)/10 text-(--hue)">
+                  <Icon name={domain?.icon ?? 'route'} size={16} />
+                </span>
+                <span class="font-mono text-[10.5px] tracking-wider text-subtle uppercase">{domain?.label ?? t.data.domain}</span>
+              </span>
+              <span class="mt-4 text-[17px] font-semibold tracking-tight text-fg">{t.data.title}</span>
+              <span class="mt-1.5 flex-1 text-[13.5px] leading-relaxed text-muted">{t.data.tagline}</span>
+
+              <span class="mt-5 block h-1 overflow-hidden rounded-full bg-line" data-track-progress={t.id} hidden>
+                <span class="block h-full w-0 rounded-full bg-(--hue) transition-[width] duration-700 ease-out"></span>
+              </span>
+              <span class="mt-3 flex items-center gap-2 font-mono text-[11px] text-subtle">
+                {mods > 0 && <span>{mods} parts</span>}
+                {mods > 0 && pages > 0 && <span aria-hidden="true">·</span>}
+                {pages > 0 && <span>{pages} pages</span>}
+                <span data-track-done={t.id} class="text-(--hue)"></span>
+                <Icon name="arrow-right" size={14} class="ml-auto text-subtle transition-[color,transform] group-hover:translate-x-0.5 group-hover:text-(--hue)" />
+              </span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+
+    <div class="mx-auto hidden max-w-(--container-wide) justify-end gap-2 px-5 sm:px-8 md:flex">
+      <button type="button" data-rail="-1" class="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-35" aria-label="Scroll roadmaps back">
+        <Icon name="chevron-left" size={17} />
+      </button>
+      <button type="button" data-rail="1" class="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-35" aria-label="Scroll roadmaps forward">
+        <Icon name="chevron-right" size={17} />
+      </button>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { loadProgressIndex, savedProgress } from '../../lib/client/progress-index';
+
+  /* ── the rail's arrows ─────────────────────────────────────────────────── */
+  const rail = document.getElementById('track-rail');
+  if (rail) {
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-rail]')];
+    const sync = () => {
+      const max = rail.scrollWidth - rail.clientWidth - 2;
+      for (const b of buttons) b.disabled = b.dataset.rail === '-1' ? rail.scrollLeft <= 2 : rail.scrollLeft >= max;
+    };
+    for (const b of buttons) {
+      b.addEventListener('click', () => {
+        rail.scrollBy({ left: Number(b.dataset.rail) * Math.max(320, rail.clientWidth * 0.8), behavior: 'smooth' });
+      });
+    }
+    rail.addEventListener('scroll', sync, { passive: true });
+    new ResizeObserver(sync).observe(rail);
+    sync();
+  }
+
+  /* ── the returning reader: completion per track, on the cards ──────────── */
+  async function paintTracks() {
+    const state = savedProgress();
+    if (!state) return;
+    const index = await loadProgressIndex();
+    if (!index) return; // offline, or the file is missing — the page is complete without this
+
+    const total = new Map<string, number>();
+    const done = new Map<string, number>();
+    for (const [id, [, , track]] of Object.entries(index.concepts)) {
+      if (!track) continue;
+      total.set(track, (total.get(track) ?? 0) + 1);
+      if (state[id]?.done) done.set(track, (done.get(track) ?? 0) + 1);
+    }
+    for (const [track, n] of done) {
+      const bar = document.querySelector<HTMLElement>(`[data-track-progress="${CSS.escape(track)}"]`);
+      const label = document.querySelector<HTMLElement>(`[data-track-done="${CSS.escape(track)}"]`);
+      const all = total.get(track) ?? 0;
+      if (bar && all) {
+        bar.hidden = false;
+        requestAnimationFrame(() => ((bar.firstElementChild as HTMLElement).style.width = `${Math.round((n / all) * 100)}%`));
+      }
+      if (label) label.textContent = `· ${n} done`;
+    }
+  }
+  paintTracks();
+</script>

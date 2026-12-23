@@ -1,0 +1,225 @@
+---
+/**
+ * The site header.
+ *
+ * Sticky and translucent, with the page showing through as it scrolls under.
+ * The active section is derived from the URL against consts.NAV, so a new
+ * top-level section is one entry there and nothing here.
+ *
+ * Small screens get a full-width panel instead of the row of links. It is a
+ * plain disclosure — a button that owns `aria-expanded` and a nav it controls —
+ * so it works from the keyboard and closes on Escape without a focus trap.
+ */
+import { SITE, NAV, SOCIALS } from '../../consts';
+import Icon from '../ui/Icon.astro';
+import CommandPalette from '../ui/CommandPalette.astro';
+
+interface Props {
+  /** Show a reading-progress hairline under the header (long-form pages). */
+  progress?: boolean;
+}
+const { progress = false } = Astro.props;
+
+const path = Astro.url.pathname;
+const isActive = (item: (typeof NAV)[number]) => item.match.some((m) => path.startsWith(m));
+---
+
+<header
+  id="site-header"
+  class="sticky top-0 z-40 border-b border-line bg-bg/75 backdrop-blur-lg transition-shadow duration-300 [&.is-scrolled]:shadow-[0_12px_32px_-24px_rgb(0_0_0/0.9)]"
+>
+  <div class="mx-auto flex h-(--header-h) max-w-(--container-wide) items-center gap-5 px-5 sm:px-8">
+    <a
+      href="/"
+      class="group flex items-center gap-2.5 font-semibold tracking-tight text-fg"
+      aria-label={`${SITE.title} home`}
+    >
+      <svg width="24" height="24" viewBox="0 0 22 22" aria-hidden="true" class="transition-transform duration-500 ease-out group-hover:rotate-90">
+        <rect x="1" y="1" width="20" height="20" stroke="var(--accent)" stroke-opacity="0.4" fill="none"></rect>
+        <rect x="5" y="5" width="12" height="12" stroke="var(--accent)" fill="none"></rect>
+        <circle cx="11" cy="11" r="2" fill="var(--accent)"></circle>
+      </svg>
+      <span class="text-[15.5px]">{SITE.title}</span>
+    </a>
+
+    <nav class="ml-2 hidden h-full items-stretch gap-1 md:flex" aria-label="Main">
+      {
+        NAV.map((item) => {
+          const active = isActive(item);
+          return (
+            <a
+              href={item.href}
+              class:list={[
+                'relative flex items-center px-2.5 text-[13.5px] transition-colors hover:text-fg',
+                active ? 'font-medium text-fg' : 'text-muted',
+              ]}
+              aria-current={active ? 'page' : undefined}
+            >
+              {item.label}
+              {active && (
+                <span class="absolute inset-x-2.5 -bottom-px h-0.5 rounded-full bg-accent shadow-[0_0_12px_var(--glow)]" />
+              )}
+            </a>
+          );
+        })
+      }
+    </nav>
+
+    <div class="ml-auto flex items-center gap-1.5">
+      <CommandPalette />
+
+      {
+        SOCIALS.filter((s) => s.icon === 'github').map((s) => (
+          <a
+            href={s.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="hidden h-9 w-9 items-center justify-center rounded-lg text-subtle transition-colors hover:bg-surface hover:text-fg sm:flex"
+            aria-label={`${s.label} profile`}
+          >
+            <Icon name="github" size={17} />
+          </a>
+        ))
+      }
+
+      <button
+        type="button"
+        id="theme-toggle"
+        class="flex h-9 w-9 items-center justify-center rounded-lg text-subtle transition-colors hover:bg-surface hover:text-fg"
+        aria-label="Toggle colour theme"
+      >
+        <Icon name="sun" size={17} class="hidden dark:block" />
+        <Icon name="moon" size={17} class="block dark:hidden" />
+      </button>
+
+      <button
+        type="button"
+        id="nav-toggle"
+        class="group flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-fg md:hidden"
+        aria-label="Menu"
+        aria-expanded="false"
+        aria-controls="mobile-nav"
+      >
+        <Icon name="menu" size={19} class="group-aria-expanded:hidden" />
+        <Icon name="close" size={19} class="hidden group-aria-expanded:block" />
+      </button>
+    </div>
+  </div>
+
+  {progress && <div class="scroll-progress absolute inset-x-0 -bottom-px h-0.5 bg-accent" aria-hidden="true" />}
+
+  <nav
+    id="mobile-nav"
+    hidden
+    class="absolute inset-x-0 top-full max-h-[calc(100dvh-var(--header-h))] overflow-y-auto border-b border-line bg-bg/95 backdrop-blur-xl md:hidden"
+    aria-label="Main (mobile)"
+  >
+    <ul class="mx-auto max-w-(--container-wide) px-3 py-3">
+      {
+        NAV.map((item) => {
+          const active = isActive(item);
+          return (
+            <li>
+              <a
+                href={item.href}
+                class:list={[
+                  'flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] transition-colors hover:bg-surface',
+                  active ? 'text-accent' : 'text-fg',
+                ]}
+                aria-current={active ? 'page' : undefined}
+              >
+                <Icon name={item.icon} size={18} class={active ? 'text-accent' : 'text-subtle'} />
+                {item.label}
+              </a>
+            </li>
+          );
+        })
+      }
+    </ul>
+    <div class="mx-auto flex max-w-(--container-wide) items-center gap-2 border-t border-line px-5 py-3">
+      <button
+        type="button"
+        data-cmdk-open
+        class="flex flex-1 items-center gap-2 rounded-lg border border-line px-3 py-2 text-[14px] text-subtle"
+      >
+        <Icon name="search" size={16} /> Search the notebook
+      </button>
+      {
+        SOCIALS.map((s) => (
+          <a
+            href={s.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="flex h-10 w-10 items-center justify-center rounded-lg border border-line text-muted"
+            aria-label={s.label}
+          >
+            <Icon name={s.icon} size={17} />
+          </a>
+        ))
+      }
+    </div>
+  </nav>
+</header>
+
+<style>
+  /* Reading progress, driven by the scroll position itself rather than a
+     scroll listener. Where scroll-driven animations are not supported the bar
+     is simply absent. */
+  .scroll-progress {
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+    display: none;
+  }
+  @supports (animation-timeline: scroll()) {
+    .scroll-progress {
+      display: block;
+      animation: scroll-progress linear both;
+      animation-timeline: scroll(root block);
+    }
+  }
+  @keyframes scroll-progress {
+    to { transform: scaleX(1); }
+  }
+</style>
+
+<script is:inline>
+  (() => {
+    const header = document.getElementById('site-header');
+    const toggle = document.getElementById('nav-toggle');
+    const panel = document.getElementById('mobile-nav');
+
+    const setOpen = (open) => {
+      if (!toggle || !panel) return;
+      panel.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+    };
+
+    toggle?.addEventListener('click', () => setOpen(panel.hidden));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && panel && !panel.hidden) {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+    // Opening search from inside the panel should not leave the panel behind it.
+    panel?.addEventListener('click', (e) => {
+      if (e.target.closest('a, [data-cmdk-open]')) setOpen(false);
+    });
+    // The panel has no meaning once the row of links is back.
+    window.matchMedia('(min-width: 768px)').addEventListener('change', (e) => e.matches && setOpen(false));
+
+    document.getElementById('theme-toggle')?.addEventListener('click', () => {
+      const dark = document.documentElement.classList.toggle('dark');
+      try {
+        localStorage.setItem('theme', dark ? 'dark' : 'light');
+      } catch {
+        /* not persisted — the toggle still works for this page view */
+      }
+      document.dispatchEvent(new CustomEvent('theme:change', { detail: { dark } }));
+    });
+
+    const onScroll = () => header?.classList.toggle('is-scrolled', window.scrollY > 8);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  })();
+</script>

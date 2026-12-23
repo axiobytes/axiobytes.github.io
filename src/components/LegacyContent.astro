@@ -1,0 +1,138 @@
+---
+/**
+ * The wrapper around rendered Markdown.
+ *
+ * Most of the notebook was written for the Jekyll site, and about a hundred
+ * pages carry their own hand-built styling. This is the one place that knows
+ * it: the content is rendered to a string, its stylesheets are confined to
+ * this wrapper and its hard-coded colours given dark counterparts (lib/legacy),
+ * and the result is set in the typography the rest of the site uses.
+ *
+ * `bare` pages are complete designs of their own. Their CSS is confined like
+ * everyone else's, but they get no typography and no colour changes.
+ */
+import { prepareLegacyHtml } from '../lib/legacy';
+
+interface Props {
+  bare?: boolean;
+  /** Layout classes for the wrapper: margins and measure. */
+  class?: string;
+}
+const { bare = false, class: cls } = Astro.props;
+
+const { html, ownInk } = prepareLegacyHtml(await Astro.slots.render('default'), { bare });
+---
+
+<div
+  data-own-ink={ownInk ? '' : undefined}
+  class:list={[
+    'legacy-content',
+    bare
+      ? 'max-w-none'
+      : 'prose dark:prose-invert prose-headings:scroll-mt-20 prose-code:before:content-none prose-code:after:content-none',
+    cls,
+  ]}
+>
+  <Fragment set:html={html} />
+</div>
+
+<script>
+  /**
+   * No table is ever cut off.
+   *
+   * The migrated pages hold some six hundred tables, written for a wider
+   * column than a phone has. Most sit in a wrapper that scrolls; the rest
+   * either made the whole article scroll sideways or were clipped by a page
+   * wrapper with overflow:hidden. Any table that is wider than its parent and
+   * has no scrolling wrapper of its own is given one. Tables that fit are not
+   * touched, so nothing moves on a page where nothing was wrong.
+   */
+  function fitTables() {
+    for (const table of document.querySelectorAll<HTMLTableElement>('.legacy-content table')) {
+      const parent = table.parentElement;
+      if (!parent || parent.classList.contains('lg-scroll')) continue;
+      if (table.offsetWidth <= parent.clientWidth + 1) continue;
+
+      let ancestor: HTMLElement | null = parent;
+      let scrolls = false;
+      while (ancestor && !ancestor.classList.contains('legacy-content')) {
+        const x = getComputedStyle(ancestor).overflowX;
+        if (x === 'auto' || x === 'scroll') {
+          scrolls = true;
+          break;
+        }
+        ancestor = ancestor.parentElement;
+      }
+      if (scrolls) continue;
+
+      // The box takes over the table's outer margins, so the space around
+      // the table is what it was (a scroll box does not let them collapse).
+      const { marginTop, marginBottom } = getComputedStyle(table);
+      const box = document.createElement('div');
+      box.className = 'lg-scroll';
+      box.style.marginTop = marginTop;
+      box.style.marginBottom = marginBottom;
+      table.style.marginTop = '0';
+      table.style.marginBottom = '0';
+      table.replaceWith(box);
+      box.append(table);
+    }
+  }
+
+  /**
+   * …and nothing else is either.
+   *
+   * Several hand-built pages put a row of tabs or a timeline in a box with
+   * overflow:hidden. On a desktop the row fits; on a phone its last items are
+   * cut off and cannot be reached at all — and they are the tabs that open
+   * the rest of the page. Where a box hides real content like that, it scrolls
+   * sideways instead. Decoration that is meant to be cropped (a glow, a
+   * pseudo-element) is not content and is left cropped.
+   */
+  function freeClipped() {
+    const root = document.querySelector<HTMLElement>('.legacy-content');
+    if (!root) return;
+    const hiding: HTMLElement[] = [];
+    for (const box of [root, ...root.querySelectorAll<HTMLElement>('*')]) {
+      if (box.scrollWidth <= box.clientWidth + 24) continue;
+      const x = getComputedStyle(box).overflowX;
+      if (x !== 'hidden' && x !== 'clip') continue;
+
+      const edge = box.getBoundingClientRect().right + 4;
+      const cutsContent = [...box.querySelectorAll<HTMLElement>('*')].some((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 || rect.right <= edge || rect.left >= edge + 2000) return false;
+        if (!el.textContent?.trim()) return false;
+        // Only what the box itself is hiding: in the flow, and not already
+        // inside a scroller of its own between here and the box.
+        for (let a: HTMLElement | null = el; a && a !== box; a = a.parentElement) {
+          const cs = getComputedStyle(a);
+          if (cs.position === 'absolute' || cs.position === 'fixed') return false;
+          if (a !== el && cs.overflowX !== 'visible') return false;
+        }
+        return true;
+      });
+      if (cutsContent) hiding.push(box);
+    }
+    for (const box of hiding) box.style.overflowX = 'auto';
+  }
+
+  if (document.querySelector('.legacy-content')) {
+    let pending = 0;
+    const fit = () => {
+      fitTables();
+      freeClipped();
+    };
+    const soon = () => {
+      clearTimeout(pending);
+      pending = window.setTimeout(fit, 80);
+    };
+    fit();
+    addEventListener('resize', soon);
+    // Content inside a closed tab has no width until the tab is opened; the
+    // tabs are the page's own, so only clicks inside the content matter.
+    document.addEventListener('click', (event) => {
+      if (event.target instanceof Element && event.target.closest('.legacy-content')) soon();
+    });
+  }
+</script>
