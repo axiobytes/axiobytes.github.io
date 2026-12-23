@@ -40,6 +40,19 @@ export const TOPIC_PAGES = [
   { topic: 'tree',               title: 'Trees',               url: '/learning/dsa/tree/tree-problems/',                               parent: '/learning/dsa/tree/' },
 ] as const;
 
+/**
+ * A topic slug as a name. Topics with a page use that page's title; the rest
+ * (`sliding-window`, `two-pointers`) are only tags, and are read off the slug.
+ */
+export function topicLabel(topic: string): string {
+  const page = TOPIC_PAGES.find((t) => t.topic === topic);
+  if (page) return page.title;
+  return topic.replace(/(^|-)([a-z])/g, (_, dash: string, c: string) => (dash ? ' ' : '') + c.toUpperCase());
+}
+
+/** The problems hub with one topic already selected. */
+export const topicFilterUrl = (topic: string) => `/problems/?t=${encodeURIComponent(topic)}`;
+
 const DIFFICULTY_ORDER = { easy: 0, medium: 1, hard: 2 } as const;
 
 export async function getProblems(topic?: string): Promise<Problem[]> {

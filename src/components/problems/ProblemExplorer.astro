@@ -1,0 +1,428 @@
+---
+/**
+ * The problem list, and the controls to cut it down.
+ *
+ * Every problem is in the page as a row, so the list is complete — and
+ * findable with the browser's own search — with scripting off. With it on, the
+ * toolbar filters the rows in place and keeps the address in step:
+ * `/problems/?d=hard&t=graphs` is a link you can send, and the topic chip on
+ * every row is exactly that link.
+ */
+import Icon from '../ui/Icon.astro';
+import { TOPIC_PAGES, topicLabel, topicFilterUrl, type Problem } from '../../lib/problems';
+
+interface Props {
+  problems: Problem[];
+  /** Problem id → the URL of its editorial. */
+  editorialFor: Record<string, string>;
+  /** Topics to offer as a filter, most used first. Left out on a topic page. */
+  topics?: { topic: string; count: number }[];
+  /** On a topic page: the topic every row shares, so the rows do not repeat it. */
+  within?: string;
+}
+
+const { problems, editorialFor, topics = [], within } = Astro.props;
+
+const ext = (u: string) => u.startsWith('http');
+const countOf = (d: string) => problems.filter((p) => p.data.difficulty === d).length;
+const solvedCount = problems.filter((p) => p.data.solved).length;
+const withEditorial = problems.filter((p) => editorialFor[p.data.id]).length;
+
+const DIFFICULTIES = [
+  { value: 'easy', label: 'Easy', dot: 'bg-ok' },
+  { value: 'medium', label: 'Medium', dot: 'bg-warn' },
+  { value: 'hard', label: 'Hard', dot: 'bg-danger' },
+] as const;
+const tone = { easy: 'text-ok', medium: 'text-warn', hard: 'text-danger' } as const;
+
+const seg =
+  'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] text-muted transition-colors hover:text-fg aria-pressed:bg-raised aria-pressed:text-fg aria-pressed:shadow-[0_0_0_1px_var(--line-strong)]';
+---
+
+<div data-explorer data-within={within}>
+  {/* ── controls ─────────────────────────────────────────────────────────── */}
+  <div data-controls class="toolbar sticky top-(--header-h) z-30 py-3">
+    <div class="flex flex-wrap items-center gap-2.5">
+      <label class="relative min-w-[13rem] flex-1">
+        <span class="sr-only">Search problems</span>
+        <Icon name="search" size={15} class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-subtle" />
+        <input
+          type="search"
+          data-q
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Search by title, topic or number"
+          class="w-full rounded-lg border border-line bg-surface py-2 pr-9 pl-9 text-[14px] text-fg placeholder:text-subtle focus:border-accent-border focus:outline-none"
+        />
+        <kbd class="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-line px-1.5 font-mono text-[10.5px] text-subtle sm:block">/</kbd>
+      </label>
+
+      <div role="group" aria-label="Difficulty" class="inline-flex rounded-lg border border-line bg-surface p-0.5">
+        <button type="button" data-f="d" data-v="" aria-pressed="true" class={seg}>All</button>
+        {
+          DIFFICULTIES.map((d) => (
+            <button type="button" data-f="d" data-v={d.value} aria-pressed="false" class={seg}>
+              <span class:list={['h-1.5 w-1.5 rounded-full', d.dot]} />
+              {d.label}
+              <span class="font-mono text-[11px] text-subtle tabular-nums" data-n={d.value}>{countOf(d.value)}</span>
+            </button>
+          ))
+        }
+      </div>
+
+      <div role="group" aria-label="Status" class="inline-flex rounded-lg border border-line bg-surface p-0.5">
+        <button type="button" data-f="s" data-v="" aria-pressed="true" class={seg}>Any</button>
+        <button type="button" data-f="s" data-v="solved" aria-pressed="false" class={seg}>
+          Solved <span class="font-mono text-[11px] text-subtle tabular-nums">{solvedCount}</span>
+        </button>
+        <button type="button" data-f="s" data-v="todo" aria-pressed="false" class={seg}>
+          To do <span class="font-mono text-[11px] text-subtle tabular-nums">{problems.length - solvedCount}</span>
+        </button>
+      </div>
+
+      {
+        withEditorial > 0 && (
+          <button
+            type="button"
+            data-f="e"
+            data-v="1"
+            aria-pressed="false"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-muted transition-colors hover:text-fg aria-pressed:border-accent-border aria-pressed:bg-accent-tint aria-pressed:text-accent"
+          >
+            <Icon name="pen" size={13} /> Editorial
+            <span class="font-mono text-[11px] tabular-nums opacity-70">{withEditorial}</span>
+          </button>
+        )
+      }
+
+      <label class="relative">
+        <span class="sr-only">Sort by</span>
+        <select
+          data-sort
+          class="appearance-none rounded-lg border border-line bg-surface py-2 pr-8 pl-3 text-[13px] text-muted transition-colors hover:text-fg focus:border-accent-border focus:outline-none"
+        >
+          <option value="">Sort: difficulty</option>
+          <option value="num">Sort: number</option>
+          <option value="title">Sort: title</option>
+        </select>
+        <Icon name="chevron-right" size={13} class="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rotate-90 text-subtle" />
+      </label>
+    </div>
+
+    {
+      topics.length > 0 && (
+        <div class="no-scrollbar -mx-5 mt-2.5 flex gap-1.5 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Topic">
+          {topics.map((t) => {
+            const page = TOPIC_PAGES.find((p) => p.topic === t.topic);
+            return (
+              <button
+                type="button"
+                data-f="t"
+                data-v={t.topic}
+                data-label={topicLabel(t.topic)}
+                data-guide={page?.parent}
+                aria-pressed="false"
+                class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-[12.5px] text-muted transition-colors hover:border-line-strong hover:text-fg aria-pressed:border-accent-border aria-pressed:bg-accent-tint aria-pressed:text-accent"
+              >
+                {topicLabel(t.topic)}
+                <span class="font-mono text-[10.5px] tabular-nums opacity-70">{t.count}</span>
+              </button>
+            );
+          })}
+        </div>
+      )
+    }
+  </div>
+
+  {/* ── what is showing ──────────────────────────────────────────────────── */}
+  <div class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-subtle">
+    <p aria-live="polite">
+      <span class="font-mono text-fg tabular-nums" data-shown>{problems.length}</span>
+      <span data-of> of {problems.length}</span> problems
+    </p>
+    <a data-notes-link hidden class="group inline-flex items-center gap-1 font-medium text-accent">
+      <span data-notes-label></span>
+      <Icon name="arrow-right" size={13} class="transition-transform group-hover:translate-x-0.5" />
+    </a>
+    <button type="button" data-clear hidden class="inline-flex items-center gap-1 text-muted underline-offset-2 hover:text-fg hover:underline">
+      <Icon name="close" size={12} /> Clear filters
+    </button>
+    <button type="button" data-pick data-controls class="ml-auto inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-muted transition-colors hover:border-accent-border hover:text-accent">
+      <Icon name="zap" size={13} /> Pick one for me
+    </button>
+  </div>
+
+  {/* ── the list ─────────────────────────────────────────────────────────── */}
+  <ol data-list class="mt-3 overflow-hidden rounded-xl border border-line bg-surface">
+    {
+      problems.map((p, i) => {
+        const d = p.data;
+        const editorial = editorialFor[d.id];
+        const shown = d.topics.filter((t) => t !== within);
+        return (
+          <li
+            data-row
+            data-i={i}
+            data-id={d.id}
+            data-d={d.difficulty}
+            data-s={d.solved ? '1' : '0'}
+            data-e={editorial ? '1' : '0'}
+            data-t={` ${d.topics.join(' ')} `}
+            data-hay={`${d.title} ${d.topics.map(topicLabel).join(' ')}`.toLowerCase()}
+            class="row grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-3.5 gap-y-2 border-line px-4 py-3.5 transition-colors not-first:border-t hover:bg-surface-hover sm:px-5 lg:grid-cols-[1.25rem_minmax(0,1fr)_auto_5.25rem] lg:items-center"
+          >
+            <span class="mt-0.5 lg:mt-0" title={d.solved ? 'Solved' : 'Not solved yet'}>
+              {d.solved ? (
+                <span class="flex h-5 w-5 items-center justify-center rounded-full bg-ok/15 text-ok">
+                  <Icon name="check" size={12} weight={2.4} label="Solved" />
+                </span>
+              ) : (
+                <span class="block h-5 w-5 rounded-full border border-line-strong" role="img" aria-label="Not solved yet" />
+              )}
+            </span>
+
+            <div class="min-w-0">
+              <p class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                <span class="font-mono text-[12px] text-subtle tabular-nums">#{d.id}</span>
+                {d.problem_url ? (
+                  <a href={d.problem_url} target="_blank" rel="noopener noreferrer" class="group/t text-[15px] font-medium text-fg transition-colors hover:text-accent">
+                    {d.title}
+                    <Icon name="arrow-up-right" size={12} class="ml-0.5 inline align-baseline opacity-0 transition-opacity group-hover/t:opacity-100" />
+                  </a>
+                ) : (
+                  <span class="text-[15px] font-medium text-fg">{d.title}</span>
+                )}
+                {d.platform !== 'leetcode' && <span class="font-mono text-[10.5px] tracking-wide text-subtle uppercase">{d.platform}</span>}
+                <span class:list={['font-mono text-[10.5px] tracking-wide uppercase lg:hidden', tone[d.difficulty]]}>{d.difficulty}</span>
+              </p>
+              {shown.length > 0 && (
+                <p class="mt-1.5 flex flex-wrap gap-1.5">
+                  {shown.map((t) => (
+                    <a
+                      href={topicFilterUrl(t)}
+                      data-topic={t}
+                      class="rounded border border-line px-1.5 py-0.5 font-mono text-[10.5px] text-subtle transition-colors hover:border-accent-border hover:text-accent"
+                    >
+                      {topicLabel(t)}
+                    </a>
+                  ))}
+                </p>
+              )}
+            </div>
+
+            <p class="col-start-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] lg:col-start-auto lg:justify-end">
+              {editorial && (
+                <a href={editorial} class="inline-flex items-center gap-1 font-medium text-accent hover:underline">
+                  <Icon name="pen" size={12} /> Editorial
+                </a>
+              )}
+              {d.approach_url && (
+                <a href={d.approach_url} class="text-muted hover:text-accent" {...(ext(d.approach_url) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+                  Approach
+                </a>
+              )}
+              {d.solution_url && (
+                <a href={d.solution_url} class="text-muted hover:text-accent" {...(ext(d.solution_url) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+                  Solution
+                </a>
+              )}
+            </p>
+
+            <span class:list={['hidden items-center justify-end gap-1.5 font-mono text-[11px] tracking-wide uppercase lg:flex', tone[d.difficulty]]}>
+              <span class="h-1.5 w-1.5 rounded-full bg-current" />
+              {d.difficulty}
+            </span>
+          </li>
+        );
+      })
+    }
+  </ol>
+
+  <div data-empty hidden class="mt-3 rounded-xl border border-dashed border-line-strong px-6 py-14 text-center">
+    <p class="text-[15px] font-medium text-fg">Nothing matches those filters.</p>
+    <p class="mt-1.5 text-[13.5px] text-muted">Loosen one of them, or start again.</p>
+    <button type="button" data-clear class="btn btn-ghost mt-5">Clear filters</button>
+  </div>
+</div>
+
+<style>
+  /* The controls only do anything with scripting on. Without it the list is
+     simply all there, so they are not shown at all. */
+  :global(html:not(.js)) [data-controls] { display: none; }
+
+  /* The bar sticks under the header, and its backdrop runs the full width of
+     the screen even though the controls keep to the page column. */
+  .toolbar::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    left: 50%;
+    width: 100vw;
+    translate: -50% 0;
+    z-index: -1;
+    border-bottom: 1px solid var(--line);
+    background: color-mix(in oklab, var(--bg) 90%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  /* The row "Pick one for me" lands on. */
+  .row.is-picked { animation: picked 1.8s var(--ease-out); }
+  @keyframes picked {
+    0%, 35% { background: var(--accent-tint); box-shadow: inset 2px 0 0 var(--accent); }
+    100% { background: transparent; box-shadow: inset 2px 0 0 transparent; }
+  }
+</style>
+
+<script>
+  type State = { q: string; d: string; s: string; t: string; e: string; sort: string };
+  const KEYS = ['q', 'd', 's', 't', 'e', 'sort'] as const;
+
+  function init(root: HTMLElement) {
+    const list = root.querySelector<HTMLElement>('[data-list]');
+    const search = root.querySelector<HTMLInputElement>('[data-q]');
+    const sort = root.querySelector<HTMLSelectElement>('[data-sort]');
+    const shown = root.querySelector<HTMLElement>('[data-shown]');
+    const empty = root.querySelector<HTMLElement>('[data-empty]');
+    const notes = root.querySelector<HTMLAnchorElement>('[data-notes-link]');
+    if (!list || !search || !sort || !shown || !empty) return;
+
+    const rows = [...list.querySelectorAll<HTMLElement>('[data-row]')];
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-f]')];
+    const clears = [...root.querySelectorAll<HTMLButtonElement>('[data-clear]')];
+    const topics = new Set(buttons.filter((b) => b.dataset.f === 't').map((b) => b.dataset.v!));
+    const state: State = { q: '', d: '', s: '', t: '', e: '', sort: '' };
+
+    /** Does a row pass every filter except the ones named? */
+    function passes(r: HTMLElement, skip?: keyof State) {
+      const needle = state.q.trim().toLowerCase();
+      const num = needle.replace(/^#/, '');
+      if (needle && !(r.dataset.hay!.includes(needle) || (/^\d+$/.test(num) && r.dataset.id!.startsWith(num)))) return false;
+      if (skip !== 'd' && state.d && r.dataset.d !== state.d) return false;
+      if (state.s && (state.s === 'solved') !== (r.dataset.s === '1')) return false;
+      if (state.t && !r.dataset.t!.includes(` ${state.t} `)) return false;
+      if (state.e && r.dataset.e !== '1') return false;
+      return true;
+    }
+
+    function order() {
+      const by: Record<string, (a: HTMLElement, b: HTMLElement) => number> = {
+        '': (a, b) => Number(a.dataset.i) - Number(b.dataset.i),
+        num: (a, b) => Number(a.dataset.id) - Number(b.dataset.id),
+        title: (a, b) => a.dataset.hay!.localeCompare(b.dataset.hay!),
+      };
+      list!.append(...[...rows].sort(by[state.sort] ?? by['']!));
+    }
+
+    function render() {
+      let n = 0;
+      const perDifficulty: Record<string, number> = {};
+      for (const r of rows) {
+        if (passes(r, 'd')) perDifficulty[r.dataset.d!] = (perDifficulty[r.dataset.d!] ?? 0) + 1;
+        const ok = passes(r);
+        r.hidden = !ok;
+        if (ok) n++;
+      }
+      shown!.textContent = String(n);
+      empty!.hidden = n > 0;
+      list!.hidden = n === 0;
+
+      // The difficulty counts answer "how many, given everything else I chose".
+      root.querySelectorAll<HTMLElement>('[data-n]').forEach((el) => (el.textContent = String(perDifficulty[el.dataset.n!] ?? 0)));
+
+      for (const b of buttons) b.setAttribute('aria-pressed', String(state[b.dataset.f as keyof State] === b.dataset.v));
+      const active = KEYS.some((k) => k !== 'sort' && state[k]);
+      for (const c of clears) c.hidden = !active && c.closest('[data-empty]') === null;
+
+      // A chosen topic links on to the notes that teach it.
+      if (notes) {
+        const chip = buttons.find((b) => b.dataset.f === 't' && b.dataset.v === state.t);
+        if (chip?.dataset.guide) {
+          notes.href = chip.dataset.guide;
+          notes.querySelector('[data-notes-label]')!.textContent = `Read the ${chip.dataset.label} notes`;
+          notes.hidden = false;
+        } else notes.hidden = true;
+      }
+
+      const params = new URLSearchParams();
+      for (const k of KEYS) if (state[k]) params.set(k, state[k].trim());
+      const query = params.toString();
+      history.replaceState(history.state, '', location.pathname + (query ? `?${query}` : '') + location.hash);
+    }
+
+    function set(patch: Partial<State>) {
+      Object.assign(state, patch);
+      if ('sort' in patch) order();
+      render();
+    }
+
+    // The address is the state: read it on arrival, so a filtered view is a link.
+    const params = new URLSearchParams(location.search);
+    for (const k of KEYS) state[k] = params.get(k) ?? '';
+    if (state.t && !topics.has(state.t)) state.t = '';
+    if (!['', 'easy', 'medium', 'hard'].includes(state.d)) state.d = '';
+    if (!['', 'solved', 'todo'].includes(state.s)) state.s = '';
+    if (!['', 'num', 'title'].includes(state.sort)) state.sort = '';
+    search.value = state.q;
+    sort.value = state.sort;
+    if (state.sort) order();
+    render();
+    // Arriving with a topic chosen: bring its chip into view on a narrow screen.
+    buttons.find((b) => b.dataset.f === 't' && b.dataset.v === state.t)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+
+    search.addEventListener('input', () => set({ q: search.value }));
+    sort.addEventListener('change', () => set({ sort: sort.value }));
+    for (const b of buttons) {
+      b.addEventListener('click', () => {
+        const k = b.dataset.f as keyof State;
+        // Pressing the chosen option again lets go of it.
+        set({ [k]: state[k] === b.dataset.v ? '' : b.dataset.v! });
+      });
+    }
+    for (const c of clears) {
+      c.addEventListener('click', () => {
+        search.value = '';
+        set({ q: '', d: '', s: '', t: '', e: '' });
+        search.focus();
+      });
+    }
+
+    // A topic chip on a row filters in place, where this page has that filter.
+    list.addEventListener('click', (e) => {
+      const chip = (e.target as HTMLElement).closest<HTMLAnchorElement>('[data-topic]');
+      if (!chip || !topics.has(chip.dataset.topic!) || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      set({ t: chip.dataset.topic! });
+      root.scrollIntoView({ block: 'start' });
+    });
+
+    root.querySelector('[data-pick]')?.addEventListener('click', () => {
+      const visible = rows.filter((r) => !r.hidden);
+      // Something still to do, if there is any; otherwise anything showing.
+      const pool = visible.some((r) => r.dataset.s === '0') ? visible.filter((r) => r.dataset.s === '0') : visible;
+      const row = pool[Math.floor(Math.random() * pool.length)];
+      if (!row) return;
+      row.classList.remove('is-picked');
+      row.scrollIntoView({ block: 'center' });
+      void row.offsetWidth; // restart the highlight if the same row comes up twice
+      row.classList.add('is-picked');
+      row.querySelector<HTMLAnchorElement>('a')?.focus({ preventScroll: true });
+    });
+
+    document.addEventListener('keydown', (e) => {
+      const el = e.target as HTMLElement;
+      const typing = el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
+      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        search.focus();
+        search.select();
+      } else if (e.key === 'Escape' && el === search && search.value) {
+        search.value = '';
+        set({ q: '' });
+      }
+    });
+  }
+
+  const root = document.querySelector<HTMLElement>('[data-explorer]');
+  if (root) init(root);
+</script>
