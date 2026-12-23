@@ -9,13 +9,16 @@ The site is **Astro** (production since the Phase 11 cutover). Node ≥ 20.
 ```bash
 npm ci
 npm run dev          # astro dev → http://localhost:4321
-npm run verify       # what CI runs: validate content, astro check, mount AxioByte, build, link check
+npm run verify       # what CI runs: validate content, unit tests, astro check, mount AxioByte, build, link check
 npm run build        # astro build && pagefind
+npm test             # node:test suites for the Markdown plugins (src/lib/markdown/*.test.mjs)
 npm run axiobyte     # mount the pinned AxioByte experiences at public/axiobyte/ (see below)
 ```
 
 `.github/workflows/deploy.yml` builds and deploys on **push to `master`** — pushing to this branch
-publishes to production. `astro-ci.yml` runs the same checks on pull requests.
+publishes to production. `astro-ci.yml` runs the same checks on pull requests. Both run **Node 22**,
+which may be older than a local Node: `npm test` names its files with a glob because Node 22's test
+runner does not accept a directory.
 
 ## AxioByte — interactive experiences under /axiobyte/
 
@@ -30,6 +33,47 @@ is `github.com/Ajay3007/axiobyte-studio` (`experiences/`). This repo only:
 To upgrade, bump the three pin values from the Studio release notes. To work against a local
 Studio build: `AXIOBYTE_LOCAL=../axiobyte-studio/experiences/dist npm run axiobyte`.
 AxioByte is deliberately **not** a `projects` collection entry.
+
+The cards show a poster of each 3D scene from `public/assets/images/axiobyte/` (committed, so CI
+needs no browser). After bumping the pin, re-capture them with `npm run axiobyte:posters` (headless
+Chrome; a missing poster falls back to a drawn placeholder and never fails a build).
+
+## Astro source — structure and conventions
+
+- **Pages are derived, not maintained.** Hubs (`/learning/`, `/roadmap/`, `/problems/`, `/projects/`,
+  `/blogs/`, domain and track pages) are generated from the content collections
+  (`src/content.config.ts`) through `src/lib/content.ts` and `src/lib/problems.ts`. A track's reading
+  order comes from `getTrackOutline()` (module by module, then `order`); module names live in
+  `src/content/modules.json`.
+- **Layouts:** `BaseLayout` (shell, theme, reveal/count-up scripts), `ConceptLayout` (learning pages),
+  `TrackLayout` (roadmaps), `ArticleLayout` (posts, projects, editorials — pass `kind`).
+- **Components:** `site/` (header, footer), `ui/` (primitives — `PageHero` is the shared hub header,
+  `SectionHead`, `Icon`), `home/`, `learning/`, `problems/`, `blog/`.
+- **Design language ("Signal"):** tokens and component classes are in `src/styles/global.css`
+  (`.kicker` labels, `.btn`, `.bg-grid`, `.spot`, `[data-reveal]`); each domain has a hue
+  (`DOMAINS` in `src/consts.ts`, used as `--hue`). Both themes are supported — dark is the default,
+  `.dark` on `<html>`. Interactive views must render completely without JavaScript.
+- **Migrated pages keep their own HTML and CSS.** Two build-time passes make that work:
+  `src/lib/markdown/raw-html.mjs` (a remark plugin that treats raw HTML the way kramdown did —
+  covered by `npm test`) and `src/lib/legacy/` (scopes a page's CSS under `.legacy-content` and
+  gives hard-coded colours a dark-theme twin via `light-dark()`). After changing either, delete
+  `.astro/data-store.json` and `node_modules/.astro/data-store.json` before building, or cached
+  renders hide the change. `LegacyContent.astro` wraps all of it and carries one small script for
+  narrow screens: a table wider than its column gets a scroll box (`.lg-scroll`), and a box whose
+  `overflow:hidden` would cut off real content (a tab row on a phone) scrolls instead.
+- **Code blocks wrap; drawings scroll.** Shiki wraps long lines (`wrap: true`), which would fold an
+  ASCII diagram into noise, so `src/lib/markdown/diagram.mjs` marks the blocks that are drawings
+  (box sketches, file trees, arrow flows) with `is-diagram` and those scroll sideways instead. The
+  detector is covered by `npm test`, and the cache caveat above applies to it too.
+- **Reader progress** is one store (`ProgressStore.astro`, `localStorage` key
+  `ajdevhub:progress:v1`) with declarative hooks: `data-done-toggle`, `data-done-tick`,
+  `data-progress-group`; derived views listen for `progress:change`.
+- **Two traps:** `data-count` is reserved — `BaseLayout` animates the text of any element that
+  carries it. And do not name a component prop `as`: the Astro compiler then drops the whole
+  `Props` type and the component goes unchecked (use `level`).
+- A macOS checkout is case-insensitive, so `public/learning/dsa/Arrays/` and the pages under
+  `/learning/dsa/arrays/` share a directory in a local `dist/`; `check-links` reports those as
+  pending locally. They resolve on Linux CI and in production.
 
 ## Legacy Jekyll sources
 
