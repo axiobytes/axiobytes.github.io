@@ -161,7 +161,7 @@ url: /learning/ai-ml/part9-portfolio/p9-capstone/
 <pre style="font-family:monospace;font-size:.83rem;line-height:1.8;color:var(--text-color,#222);white-space:pre-wrap">
 # Project Name — One-Line Value Proposition
  
-[`![Deploy](badge-url)`](live-demo-url) [`![Python](badge-url)`](pypi) [`![License](badge-url)`](license)
+[![Deploy](badge-url)](live-demo-url) [![Python](badge-url)](pypi) [![License](badge-url)](license)
  
 > **[Live Demo](https://your-demo-url.com)** | Built with Claude + FastAPI + ChromaDB
  

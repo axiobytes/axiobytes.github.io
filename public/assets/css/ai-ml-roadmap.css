@@ -59,6 +59,30 @@
 .aiml-stat-val { font-size: 1.7rem; font-weight: 800; color: var(--aiml-1); display: block; }
 .aiml-stat-lbl { font-size: 0.78rem; color: rgba(255,255,255,0.55); text-transform: uppercase; letter-spacing: 0.05em; }
 
+/* The hero's two rows of facts as the page marks them up today (.hs > .sp and
+   .hb > .bdg). The rules above were written for longer class names the markup
+   no longer uses, which left these spans unstyled and run together. */
+.aiml-hero .hs,
+.aiml-hero .hb {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 1.6rem;
+  margin-top: 1.5rem;
+}
+.aiml-hero .sp { font-size: 0.95rem; font-weight: 700; color: var(--aiml-1); }
+.aiml-hero .hb { gap: 0.5rem; margin-top: 1.1rem; }
+.aiml-hero .bdg {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.24rem 0.75rem;
+  border-radius: 99px;
+  border: 1px solid rgba(167,139,250,0.35);
+  background: rgba(167,139,250,0.1);
+  color: rgba(255,255,255,0.82);
+}
+
 /* breadcrumb */
 .aiml-breadcrumb {
   display: flex;
@@ -619,7 +643,14 @@
   font-size: 0.8rem;
   opacity: 0.88;
   line-height: 1.8;
+  /* `.st` is also the section-heading class further down. Keep that rule's
+     colour, weight, bar and spacing out of the path cards. */
+  color: inherit;
+  font-weight: 400;
+  display: block;
+  margin: 0;
 }
+.pl .st::before { content: none; }
 .sz {
   grid-column: 1 / -1;
   background: rgba(236,72,153,0.08);
