@@ -10,6 +10,7 @@
   },
   "scripts": {
     "axiobyte": "node scripts/fetch-axiobyte.mjs",
+    "axiobyte:posters": "node scripts/capture-axiobyte-posters.mjs",
     "dev": "astro dev",
     "start": "astro dev",
     "preview": "astro preview",
