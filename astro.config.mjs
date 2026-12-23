@@ -9,6 +9,7 @@ import rehypeKatex from 'rehype-katex';
 import rehypeSlug from 'rehype-slug';
 import rehypeAutolinkHeadings from 'rehype-autolink-headings';
 import { remarkRawHtml } from './src/lib/markdown/raw-html.mjs';
+import { diagramTransformer } from './src/lib/markdown/diagram.mjs';
 
 /**
  * ajdevhub — Astro build.
@@ -89,6 +90,8 @@ export default defineConfig({
       // One render serves both themes — no client-side highlighting.
       themes: { light: 'github-light', dark: 'github-dark-dimmed' },
       wrap: true,
+      // …except for code blocks that are drawings, which scroll instead.
+      transformers: [diagramTransformer],
     },
   },
 
