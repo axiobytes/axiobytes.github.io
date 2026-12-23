@@ -12,15 +12,21 @@
  * Components opt in declaratively, so a new component gets progress for free:
  *   [data-done-toggle="<id>"]      a button that toggles completion
  *   [data-done-tick="<id>"]        gets .is-done when that id is complete
- *   [data-progress-group="a,b,c"]  fills its bar / counts / percentage
+ *   [data-progress-group="a,b,c"]  fills its bar / counts / percentage, and
+ *                                  gets .has-progress once anything is done
  *
- * Pages render at zero and hydrate after load, so there is no layout shift and
- * the page is perfectly readable with JavaScript off — you just get no ticks.
+ * Pages render at zero and hydrate once the document is parsed, so there is no
+ * layout shift and the page is perfectly readable with JavaScript off — you
+ * just get no ticks. Anything that derives its own view from the ticks should
+ * listen for `progress:change`, which also fires after that first paint.
  */
 ---
 
 <script is:inline>
   (() => {
+    // Mounted once per page, however many components ask for it: a second
+    // copy would add a second click handler and toggle every tick back off.
+    if (window.ajProgress) return;
     const KEY = 'ajdevhub:progress:v1';
 
     function read() {
@@ -106,6 +112,7 @@
         const meter = el.querySelector('[role="progressbar"]');
         if (meter) meter.setAttribute('aria-valuenow', String(pct));
         el.classList.toggle('is-complete', total > 0 && done === total);
+        el.classList.toggle('has-progress', done > 0);
       });
     }
 
@@ -117,5 +124,17 @@
     document.addEventListener('progress:change', paint);
     document.addEventListener('astro:page-load', paint);
     paint();
+
+    // This script sits above the content it paints, so when it runs most of
+    // the page has not been parsed yet and the paint above finds nothing. Do
+    // it again once the document is whole — as a change event, so that views
+    // which derive their own state from the ticks (a "continue with…" link)
+    // are told too. Without this a reader's progress was stored but never
+    // shown again after a reload.
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => {
+        document.dispatchEvent(new CustomEvent('progress:change', { detail: read() }));
+      });
+    }
   })();
 </script>
