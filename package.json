@@ -16,9 +16,10 @@
     "assets": "python3 scripts/generate_og_image.py",
     "validate": "node scripts/validate-content.mjs",
     "check": "astro check",
+    "test": "node --test src/lib/markdown/*.test.mjs",
     "build": "astro build && pagefind --site dist",
     "check:links": "node scripts/check-links.mjs",
-    "verify": "npm run validate && npm run check && npm run axiobyte && npm run build && npm run check:links"
+    "verify": "npm run validate && npm run test && npm run check && npm run axiobyte && npm run build && npm run check:links"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.2.2",

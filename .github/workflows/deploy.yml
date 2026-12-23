@@ -42,6 +42,11 @@ jobs:
       - name: Validate content
         run: node scripts/validate-content.mjs --production
 
+      # How hand-written HTML inside Markdown is read (src/lib/markdown): the
+      # rules a third of the notebook's pages depend on to render at all.
+      - name: Unit tests
+        run: npm test
+
       - name: Type check
         run: npx astro check
 

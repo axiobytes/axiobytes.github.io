@@ -8,6 +8,7 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import rehypeSlug from 'rehype-slug';
 import rehypeAutolinkHeadings from 'rehype-autolink-headings';
+import { remarkRawHtml } from './src/lib/markdown/raw-html.mjs';
 
 /**
  * ajdevhub — Astro build.
@@ -58,6 +59,12 @@ export default defineConfig({
     // passing a unified processor directly.
     processor: unified({
       remarkPlugins: [
+        // The notebook's hand-built pages were written for kramdown, which
+        // passes a block of HTML through until its closing tag. CommonMark
+        // ends one at the first blank line, which cuts <pre> and <script>
+        // elements in two and swallows code fences. This restores the
+        // behaviour the pages were written against.
+        remarkRawHtml,
         // The AI/ML and graph-compiler tracks are unwritable without math:
         // softmax, attention, shape inference. Rendered at build time, so no
         // math library ships to the browser.
