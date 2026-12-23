@@ -9,6 +9,7 @@
  */
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Breadcrumb from '../components/ui/Breadcrumb.astro';
+import LegacyContent from '../components/LegacyContent.astro';
 import { Content } from '../guides/editorials-guide.md';
 ---
 
@@ -18,8 +19,8 @@ import { Content } from '../guides/editorials-guide.md';
 >
   <section class="mx-auto max-w-(--container-wide) px-5 pt-10 sm:px-8">
     <Breadcrumb items={[{ label: 'Problems', href: '/problems/' }, { label: 'Authoring guide' }]} />
-    <div class="legacy-content prose dark:prose-invert mt-8 max-w-(--container-prose) prose-a:text-accent prose-code:before:content-none prose-code:after:content-none">
+    <LegacyContent class="mt-8 max-w-(--container-prose)">
       <Content />
-    </div>
+    </LegacyContent>
   </section>
 </BaseLayout>

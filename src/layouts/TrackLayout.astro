@@ -1,44 +1,41 @@
 ---
 /**
- * A track landing page.
+ * A track landing page — one roadmap.
  *
- * The body is still the migrated Jekyll roadmap markup; Phase 8 replaces it
- * with a view derived from the track's modules and concepts. The sidebar
- * listing below is already derived, so the two can be compared side by side
- * before the hand-built version is retired.
+ * The top half is derived: the track's pages in reading order, grouped by
+ * module, with the reader's own progress on them. The bottom half is the
+ * roadmap as it was written by hand for the Jekyll site, which carries the
+ * reasoning the derived list cannot: why this order, what to build at each
+ * step, when to move on.
  */
 import type { MarkdownHeading } from 'astro';
 import BaseLayout from './BaseLayout.astro';
 import MathStyles from '../components/MathStyles.astro';
-import Breadcrumb from '../components/ui/Breadcrumb.astro';
+import LegacyContent from '../components/LegacyContent.astro';
+import PageHero from '../components/ui/PageHero.astro';
+import Icon from '../components/ui/Icon.astro';
 import StatusChip from '../components/ui/StatusChip.astro';
-import { DOMAIN_LABELS } from '../consts';
-import { getCollection } from 'astro:content';
+import { DOMAIN_BY_SLUG, DOMAIN_LABELS } from '../consts';
 import ProgressStore from '../components/learning/ProgressStore.astro';
 import ProgressBar from '../components/learning/ProgressBar.astro';
-import { getConcepts, conceptUrl, type Track } from '../lib/content';
+import { getTrackOutline, conceptUrl, type Track } from '../lib/content';
 
 interface Props { track: Track; headings: MarkdownHeading[] }
 const { track } = Astro.props;
 const d = track.data;
-const concepts = await getConcepts({ track: track.id });
+const domain = DOMAIN_BY_SLUG[d.domain];
 
-/**
- * Group by module for display. Modules never appear in URLs, so this grouping
- * can be reorganised without breaking a link — concepts with no module fall
- * into one unnamed run at the end rather than being hidden.
- */
-const allModules = await getCollection('modules');
-const modules = allModules
-  .filter((m) => m.data.track === track.id)
-  .sort((a, b) => a.data.order - b.data.order);
+const outline = await getTrackOutline(track.id);
+// Numbered across the whole track: a page's number is its place in the
+// sequence, not the `order` value that happens to sort it there.
+let n = 0;
+const groups = outline.groups.map((g) => ({ module: g.module, pages: g.pages.map((c) => ({ c, n: ++n })) }));
+const parts = groups.filter((g) => g.module).length;
+const first = outline.pages[0];
+const pad = (i: number) => String(i).padStart(2, '0');
 
-const grouped = modules
-  .map((m) => ({ module: m, items: concepts.filter((c) => c.data.module === m.data.slug) }))
-  .filter((g) => g.items.length > 0);
-
-const moduleSlugs = new Set(modules.map((m) => m.data.slug));
-const ungrouped = concepts.filter((c) => !c.data.module || !moduleSlugs.has(c.data.module));
+/** Three tracks have no hand-written roadmap, only the derived list. */
+const hasBody = (track.body ?? '').trim().length > 0;
 ---
 
 <BaseLayout
@@ -50,83 +47,127 @@ const ungrouped = concepts.filter((c) => !c.data.module || !moduleSlugs.has(c.da
 >
   <MathStyles />
   <ProgressStore />
-  <div class="mx-auto max-w-(--container-wide) px-5 pt-10 sm:px-8">
-    <Breadcrumb
-      items={[
-        { label: 'Learning', href: '/learning/' },
-        { label: DOMAIN_LABELS[d.domain] ?? d.domain, href: `/learning/${d.domain}/` },
-        { label: d.title },
-      ]}
-    />
-    <header class="mt-6">
-      <p class="font-mono text-[12px] tracking-wide text-subtle uppercase">// TRACK</p>
-      <h1 class="mt-2 text-3xl font-semibold tracking-tight text-fg sm:text-4xl">{d.title}</h1>
-      <p class="mt-3 max-w-(--container-prose) text-[17px] leading-relaxed text-muted">{d.tagline}</p>
-      <p class="mt-3 text-[13px] text-subtle">{concepts.length} pages in this track</p>
-      <div class="mt-4 max-w-sm">
-        <ProgressBar ids={concepts.map((c) => c.id)} label="Completed" />
-      </div>
-    </header>
+
+  <PageHero
+    kicker={`Roadmap · ${DOMAIN_LABELS[d.domain] ?? d.domain}`}
+    title={d.title}
+    hue={domain?.hue}
+    crumbs={[
+      { label: 'Learning', href: '/learning/' },
+      { label: DOMAIN_LABELS[d.domain] ?? d.domain, href: `/learning/${d.domain}/` },
+      { label: d.title },
+    ]}
+    figures={[
+      { n: outline.pages.length, label: outline.pages.length === 1 ? 'page' : 'pages' },
+      ...(parts > 0 ? [{ n: parts, label: 'parts' }] : []),
+    ]}
+  >
+    {d.tagline}
+
+    <Fragment slot="actions">
+      {
+        first && (
+          <a href={conceptUrl(first)} data-next class="btn btn-primary max-w-full">
+            <Icon name="play" size={14} />
+            <span class="truncate"><span data-next-verb>Start with</span> <span data-next-title>{first.data.title}</span></span>
+          </a>
+        )
+      }
+      {hasBody && <a href="#roadmap" class="btn btn-ghost">Read the roadmap <Icon name="arrow-right" size={15} class="rotate-90" /></a>}
+      <a href="/roadmap/" class="btn btn-ghost"><Icon name="route" size={15} /> All roadmaps</a>
+    </Fragment>
 
     {
-      grouped.map(({ module, items }) => (
-        <section class="mt-8">
-          <div class="flex items-baseline gap-3">
-            {module.data.stage && (
-              <span class="font-mono text-[11px] tracking-wide text-subtle uppercase">
-                {module.data.stage}
-              </span>
-            )}
-            <h2 class="text-[15px] font-semibold text-fg">{module.data.title}</h2>
-            <span class="ml-auto font-mono text-[11px] text-subtle">{items.length}</span>
-          </div>
-          <p class="mt-1 text-[13.5px] text-subtle">{module.data.description}</p>
-          <ol class="mt-3 grid gap-2 sm:grid-cols-2">
-            {items.map((c) => (
-              <li>
-                <a
-                  href={conceptUrl(c)}
-                  data-done-tick={c.id}
-                  class="flex items-baseline gap-3 rounded border border-line px-3 py-2 transition-colors hover:border-accent-border [&.is-done]:border-accent-border"
-                >
-                  <span class="font-mono text-[12px] text-subtle">{String(c.data.order).padStart(2, '0')}</span>
-                  <span class="text-[15px] text-fg">{c.data.title}</span>
-                  <span class="ml-auto shrink-0"><StatusChip status={c.data.status} showLabel={false} /></span>
-                </a>
-              </li>
-            ))}
-          </ol>
-        </section>
-      ))
+      outline.pages.length > 0 && (
+        <div slot="aside" class="w-full rounded-xl border border-line bg-surface/80 p-5 shadow-card backdrop-blur lg:w-[20rem]">
+          <ProgressBar ids={outline.pages.map((c) => c.id)} label="Your progress" />
+          <p class="mt-3.5 text-[12.5px] leading-relaxed text-subtle">
+            Mark a page complete at the top of it. Progress is kept in this browser, nowhere else.
+          </p>
+        </div>
+      )
     }
+  </PageHero>
+
+  <div class="mx-auto max-w-(--container-wide) px-5 sm:px-8" style={`--hue: var(--hue-${domain?.hue ?? 'cyan'})`}>
+    <div data-steps>
+      {
+        groups.map(({ module, pages }) => (
+          <section class="mt-10">
+            {module ? (
+              <header>
+                <div class="flex items-baseline gap-3">
+                  {module.data.stage && <span class="font-mono text-[11px] tracking-wider text-(--hue) uppercase">{module.data.stage}</span>}
+                  <h2 class="text-[17px] font-semibold tracking-tight text-fg">{module.data.title}</h2>
+                  <span class="ml-auto font-mono text-[11px] text-subtle tabular-nums">{pages.length} {pages.length === 1 ? 'page' : 'pages'}</span>
+                </div>
+                {module.data.description && <p class="mt-1 text-[13.5px] text-subtle">{module.data.description}</p>}
+              </header>
+            ) : (
+              groups.length > 1 && <h2 class="text-[17px] font-semibold tracking-tight text-fg">More in this track</h2>
+            )}
+            <ol class="mt-4 grid gap-2 sm:grid-cols-2">
+              {pages.map(({ c, n }) => (
+                <li>
+                  <a
+                    href={conceptUrl(c)}
+                    data-done-tick={c.id}
+                    data-title={c.data.title}
+                    class="step group flex h-full items-center gap-3.5 rounded-lg border border-line bg-surface px-3.5 py-3 transition-colors hover:border-(--hue)/70"
+                  >
+                    <span class="font-mono text-[12px] text-subtle tabular-nums">{pad(n)}</span>
+                    <span class="min-w-0 flex-1 text-[15px] leading-snug text-fg transition-colors group-hover:text-(--hue)">{c.data.title}</span>
+                    <StatusChip status={c.data.status} showLabel={false} />
+                    <span class="tick flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-line-strong text-transparent transition-colors">
+                      <Icon name="check" size={12} weight={2.4} />
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))
+      }
+    </div>
 
     {
-      ungrouped.length > 0 && (
-        <section class="mt-8">
-          {grouped.length > 0 && (
-            <h2 class="text-[15px] font-semibold text-fg">Other pages</h2>
-          )}
-          <ol class="mt-3 grid gap-2 sm:grid-cols-2">
-            {ungrouped.map((c) => (
-              <li>
-                <a
-                  href={conceptUrl(c)}
-                  data-done-tick={c.id}
-                  class="flex items-baseline gap-3 rounded border border-line px-3 py-2 transition-colors hover:border-accent-border [&.is-done]:border-accent-border"
-                >
-                  <span class="font-mono text-[12px] text-subtle">{String(c.data.order).padStart(2, '0')}</span>
-                  <span class="text-[15px] text-fg">{c.data.title}</span>
-                  <span class="ml-auto shrink-0"><StatusChip status={c.data.status} showLabel={false} /></span>
-                </a>
-              </li>
-            ))}
-          </ol>
+      hasBody && (
+        <section id="roadmap" class="mt-20 scroll-mt-24 border-t border-line pt-10">
+          <p class="kicker">// The roadmap, in full</p>
+          <LegacyContent class="mt-6 max-w-none">
+            <slot />
+          </LegacyContent>
         </section>
       )
     }
-
-    <div class="legacy-content prose dark:prose-invert mt-10 max-w-none prose-a:text-accent prose-code:before:content-none prose-code:after:content-none">
-      <slot />
-    </div>
   </div>
 </BaseLayout>
+
+<style>
+  /* A page the reader has finished. */
+  .step:global(.is-done) { border-color: color-mix(in oklab, var(--hue) 45%, var(--line)); }
+  .step:global(.is-done) .tick {
+    border-color: var(--hue);
+    background: color-mix(in oklab, var(--hue) 16%, transparent);
+    color: var(--hue);
+  }
+</style>
+
+<script>
+  /* "Start with X" becomes "Continue with Y" once the reader is under way. */
+  const next = document.querySelector<HTMLAnchorElement>('[data-next]');
+  const steps = [...document.querySelectorAll<HTMLAnchorElement>('[data-steps] .step')];
+  if (next && steps.length) {
+    const sync = () => {
+      const started = steps.some((s) => s.classList.contains('is-done'));
+      const todo = steps.find((s) => !s.classList.contains('is-done'));
+      const target = (started && todo) || steps[0]!;
+      next.href = target.href;
+      next.querySelector('[data-next-verb]')!.textContent = !started ? 'Start with' : todo ? 'Continue with' : 'All done — reread';
+      next.querySelector('[data-next-title]')!.textContent = target.dataset.title!;
+    };
+    sync();
+    // ProgressStore repaints the ticks on this event before we read them.
+    document.addEventListener('progress:change', sync);
+  }
+</script>

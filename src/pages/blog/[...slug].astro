@@ -21,6 +21,7 @@ const { Content, headings } = await render(post);
 <ArticleLayout
   title={post.data.title}
   description={post.data.description}
+  kind="post"
   kicker={post.data.tags[0]?.toUpperCase() ?? 'WRITING'}
   date={post.data.date}
   tags={post.data.tags}

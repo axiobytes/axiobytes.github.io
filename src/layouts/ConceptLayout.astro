@@ -19,6 +19,8 @@ import TableOfContents from '../components/ui/TableOfContents.astro';
 import LearningSidebar from '../components/ui/LearningSidebar.astro';
 import ProgressStore from '../components/learning/ProgressStore.astro';
 import MarkComplete from '../components/learning/MarkComplete.astro';
+import LegacyContent from '../components/LegacyContent.astro';
+import DomainOverview from '../components/learning/DomainOverview.astro';
 import { DOMAIN_LABELS } from '../consts';
 import { conceptUrl, formatDuration, type Concept, type Neighbourhood } from '../lib/content';
 
@@ -45,9 +47,15 @@ const bare = d.chrome === 'bare';
 const words = (concept.body ?? '').replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
 const readingTime = Math.max(1, Math.round(words / 200));
 
+/**
+ * Five of the hand-written pages are a domain's front page (/learning/ai-ml/).
+ * They get the derived listing of that domain underneath what they say.
+ */
+const isDomainIndex = conceptUrl(concept) === `/learning/${d.domain}/`;
+
 const crumbs = [
   { label: 'Learning', href: '/learning/' },
-  { label: DOMAIN_LABELS[d.domain] ?? d.domain, href: `/learning/${d.domain}/` },
+  ...(isDomainIndex ? [] : [{ label: DOMAIN_LABELS[d.domain] ?? d.domain, href: `/learning/${d.domain}/` }]),
   ...(trackTitle ? [{ label: trackTitle, href: trackHref }] : []),
   { label: d.title },
 ];
@@ -122,17 +130,17 @@ const crumbs = [
         note="Worth reading first."
       />
 
-      <div
-        class:list={[
-          'mt-8',
-          'legacy-content',
-          bare
-            ? 'max-w-none'
-            : 'prose dark:prose-invert max-w-(--container-prose) prose-headings:scroll-mt-20 prose-a:text-accent prose-code:before:content-none prose-code:after:content-none',
-        ]}
-      >
+      <LegacyContent bare={bare} class={bare ? 'mt-8' : 'mt-8 max-w-(--container-prose)'}>
         <slot />
-      </div>
+      </LegacyContent>
+
+      {
+        isDomainIndex && (
+          <div class="mt-12">
+            <DomainOverview domain={d.domain} exclude={concept.id} />
+          </div>
+        )
+      }
 
       <ConceptList title="Related" concepts={neighbourhood.related} />
       <ConceptList

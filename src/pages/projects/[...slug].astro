@@ -21,13 +21,14 @@ const d = project.data;
 <ArticleLayout
   title={d.title}
   description={d.description}
+  kind="project"
   kicker={`PROJECT · ${d.year}`}
-  meta={[d.tech.join(' · ')]}
+  chips={d.tech}
   headings={headings}
   crumbs={[{ label: 'Projects', href: '/projects/' }, { label: d.title }]}
   links={[
-    ...(d.demo ? [{ label: 'Live demo', href: d.demo }] : []),
-    ...(d.github ? [{ label: 'GitHub', href: d.github }] : []),
+    ...(d.demo ? [{ label: 'Live demo', href: d.demo, icon: 'play' as const }] : []),
+    ...(d.github ? [{ label: 'Source on GitHub', href: d.github, icon: 'github' as const }] : []),
   ]}
 >
   <Content />
